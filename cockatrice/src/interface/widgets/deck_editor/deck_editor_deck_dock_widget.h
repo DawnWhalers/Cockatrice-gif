@@ -95,6 +95,9 @@ private:
     QTextEdit *commentsEdit;
     QTimer *commentsDebounceTimer;
     QLabel *bannerCardLabel;
+    QLabel *commanderLabel;
+    QLabel *commanderValueLabel;
+    void updateCommanderLabel();
     DeckPreviewDeckTagsDisplayWidget *deckTagsDisplayWidget;
     QLabel *hashLabel1;
     LineEditUnfocusable *hashLabel;

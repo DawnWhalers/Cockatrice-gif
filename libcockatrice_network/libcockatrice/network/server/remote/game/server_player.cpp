@@ -103,6 +103,8 @@ void Server_Player::setupZones()
     addZone(new Server_CardZone(this, ZoneNames::TABLE, true, ServerInfo_Zone::PublicZone));
     addZone(new Server_CardZone(this, ZoneNames::HAND, false, ServerInfo_Zone::PrivateZone));
     addZone(new Server_CardZone(this, ZoneNames::STACK, false, ServerInfo_Zone::PublicZone));
+    auto *commandZone = new Server_CardZone(this, ZoneNames::COMMAND, false, ServerInfo_Zone::PublicZone);
+    addZone(commandZone);
     addZone(new Server_CardZone(this, ZoneNames::GRAVE, false, ServerInfo_Zone::PublicZone));
     addZone(new Server_CardZone(this, ZoneNames::EXILE, false, ServerInfo_Zone::PublicZone));
 
@@ -159,7 +161,46 @@ void Server_Player::setupZones()
         }
     }
 
+    moveCommandersToCommandZone(deckZone, sbZone, commandZone);
+
     deckZone->shuffle();
+}
+
+void Server_Player::moveCommandersToCommandZone(Server_CardZone *deckZone,
+                                                Server_CardZone *sbZone,
+                                                Server_CardZone *commandZone)
+{
+    // Commanders are listed in the deck metadata but stay in the main deck in the
+    // deck file, so a 100-card deck counts as 100 cards. Pull one copy of each out
+    // of the library (or the sideboard, if it was put there) into the command zone.
+    for (const CardRef &commander : deck->getCommanders()) {
+        Server_CardZone *sourceZone = nullptr;
+        int sourceIndex = -1;
+        for (Server_CardZone *zone : {deckZone, sbZone}) {
+            const auto &cards = zone->getCards();
+            for (int i = 0; i < cards.size(); ++i) {
+                if (cards[i]->getName() != commander.name) {
+                    continue;
+                }
+                // Prefer the exact printing, but take any copy with the same name.
+                if (sourceIndex == -1 || cards[i]->getProviderId() == commander.providerId) {
+                    sourceZone = zone;
+                    sourceIndex = i;
+                }
+                if (cards[i]->getProviderId() == commander.providerId) {
+                    break;
+                }
+            }
+            if (sourceZone) {
+                break;
+            }
+        }
+
+        if (sourceZone) {
+            Server_Card *card = sourceZone->getCard(sourceIndex, nullptr, true);
+            commandZone->insertCard(card, -1, 0);
+        }
+    }
 }
 
 void Server_Player::clearZones()

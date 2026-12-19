@@ -27,6 +27,7 @@ class PlayerDialogs;
 class PlayerMenu;
 class PlayerTarget;
 class StackZone;
+class CommandZone;
 class TableZone;
 class AbstractCounter;
 class CardZone;
@@ -122,6 +123,11 @@ public:
     {
         return stackZoneGraphicsItem;
     }
+
+    [[nodiscard]] CommandZone *getCommandZoneGraphicsItem() const
+    {
+        return commandZoneGraphicsItem;
+    }
     [[nodiscard]] HandZone *getHandZoneGraphicsItem() const
     {
         return handZoneGraphicsItem;
@@ -156,6 +162,15 @@ private:
     PileZone *rfgZoneGraphicsItem;
     TableZone *tableZoneGraphicsItem;
     StackZone *stackZoneGraphicsItem;
+    CommandZone *commandZoneGraphicsItem;
+    bool commandZoneVisible = false;
+
+    /**
+     * @brief Places the stack, and the command zone when the server provides one, in the column at @p topLeft.
+     * The command zone takes a card-sized slice of the column and the stack keeps the rest.
+     */
+    void positionStackColumn(const QPointF &topLeft);
+    void onCommandZoneAvailabilityChanged(bool available);
     HandZone *handZoneGraphicsItem;
     QRectF bRect;
     bool mirrored;

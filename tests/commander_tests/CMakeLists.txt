@@ -1,0 +1,24 @@
+cockatrice_add_test(
+  NAME
+  commander_deck_file_test
+  SOURCES
+  commander_deck_file_test.cpp
+  LIBS
+  libcockatrice_deck_list
+  libcockatrice_utility
+)
+
+cockatrice_add_test(
+  NAME
+  commander_setup_zones_test
+  SOURCES
+  commander_setup_zones_test.cpp
+  INCLUDE_DIRS
+  ${CMAKE_SOURCE_DIR}/tests/movecard_tests
+  LIBS
+  libcockatrice_network_server_remote
+  libcockatrice_rng
+  libcockatrice_server_dev
+  LABELS
+  server
+)

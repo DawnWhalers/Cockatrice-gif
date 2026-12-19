@@ -303,6 +303,16 @@ void DeckEditorDeckDockWidget::createDeckDock()
     upperLayout->addWidget(activeGroupCriteriaLabel, 7, 0);
     upperLayout->addWidget(activeGroupCriteriaComboBox, 7, 1);
 
+    commanderLabel = new QLabel(this);
+    commanderLabel->setObjectName("commanderLabel");
+    commanderValueLabel = new QLabel(this);
+    commanderValueLabel->setObjectName("commanderValueLabel");
+    commanderValueLabel->setWordWrap(true);
+    connect(deckStateManager, &DeckStateManager::metadataModified, this,
+            &DeckEditorDeckDockWidget::updateCommanderLabel);
+    upperLayout->addWidget(commanderLabel, 8, 0);
+    upperLayout->addWidget(commanderValueLabel, 8, 1);
+
     hashLabel1 = new QLabel();
     hashLabel1->setObjectName("hashLabel1");
     auto *hashSizePolicy = new QSizePolicy();
@@ -589,6 +599,19 @@ void DeckEditorDeckDockWidget::setSelectedIndex(const QModelIndex &newCardIndex,
     }
 }
 
+void DeckEditorDeckDockWidget::updateCommanderLabel()
+{
+    QStringList names;
+    for (const CardRef &commander : deckStateManager->getMetadata().commanders) {
+        names.append(commander.name);
+    }
+    if (names.isEmpty()) {
+        commanderValueLabel->setText(tr("None (right-click a card and pick Commander)"));
+    } else {
+        commanderValueLabel->setText(names.join(", "));
+    }
+}
+
 void DeckEditorDeckDockWidget::syncDisplayWidgetsToModel()
 {
     nameEdit->blockSignals(true);
@@ -604,6 +627,7 @@ void DeckEditorDeckDockWidget::syncDisplayWidgetsToModel()
     updateBannerCardComboBox();
     bannerCardComboBox->blockSignals(false);
     updatePlaymatLabel();
+    updateCommanderLabel();
     updateHash();
 
     syncFormatSelection();
@@ -845,6 +869,18 @@ void DeckEditorDeckDockWidget::decklistCustomMenu(QPoint point)
     }
 
     if (isCardRow) {
+        if (currentBoardName == DECK_ZONE_MAIN || currentBoardName == DECK_ZONE_SIDE) {
+            const CardRef card = {
+                sourceIndex.siblingAtColumn(DeckListModelColumns::CARD_NAME).data(Qt::EditRole).toString(),
+                sourceIndex.siblingAtColumn(DeckListModelColumns::CARD_PROVIDER_ID).data().toString()};
+            QAction *commanderAction = menu.addAction(tr("C&ommander"));
+            commanderAction->setCheckable(true);
+            commanderAction->setChecked(deckStateManager->getDeckList().isCommander(card.name));
+            commanderAction->setToolTip(tr("Starts the game in the command zone instead of the library."));
+            connect(commanderAction, &QAction::triggered, this,
+                    [this, card] { deckStateManager->toggleCommander(card); });
+            menu.addSeparator();
+        }
         if (currentBoardName != DECK_ZONE_TOKENS) {
             addMoveToZoneMenu(&menu, sourceIndex, currentBoardName);
             menu.addSeparator();
@@ -1057,6 +1093,8 @@ void DeckEditorDeckDockWidget::retranslateUi()
     commanderBracketWidget->retranslateUi();
 
     hashLabel1->setText(tr("Hash:"));
+    commanderLabel->setText(tr("Commander:"));
+    updateCommanderLabel();
 
     aIncrement->setText(tr("&Increment number"));
     aDecrement->setText(tr("&Decrement number"));

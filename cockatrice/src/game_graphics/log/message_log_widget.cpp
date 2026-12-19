@@ -113,6 +113,8 @@ MessageLogWidget::getFromStr(CardZoneLogic *zone, QString cardName, int position
         fromStr = tr("from sideboard");
     } else if (zoneName == ZoneNames::STACK) {
         fromStr = tr("from the stack");
+    } else if (zoneName == ZoneNames::COMMAND) {
+        fromStr = tr("from the command zone");
     } else {
         fromStr = tr("from custom zone '%1'").arg(zoneName);
     }
@@ -383,6 +385,8 @@ void MessageLogWidget::logMoveCard(PlayerLogic *player,
         } else {
             finalStr = tr("%1 plays %2%3.");
         }
+    } else if (targetZoneName == ZoneNames::COMMAND) {
+        finalStr = tr("%1 puts %2%3 into the command zone.");
     } else {
         fourthArg = targetZoneName;
         if (card->getFaceDown()) {

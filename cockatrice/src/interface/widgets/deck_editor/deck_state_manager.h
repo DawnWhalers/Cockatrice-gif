@@ -182,6 +182,9 @@ public:
     void setName(const QString &name);
     void setComments(const QString &comments);
     void setBannerCard(const CardRef &bannerCard);
+    void setCommanders(const QList<CardRef> &commanders);
+    /** @brief Adds the card to the deck's commanders, or removes it if it is already one. Matched by name. */
+    void toggleCommander(const CardRef &card);
     void setPlaymat(const PlaymatInfo &playmat);
     void setTags(const QStringList &tags);
     void setFormat(const QString &format);

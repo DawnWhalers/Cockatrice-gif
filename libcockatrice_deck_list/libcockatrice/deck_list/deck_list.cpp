@@ -93,7 +93,8 @@ static PlaymatInfo readPlaymatCard(QXmlStreamReader *xml)
 
 bool DeckList::Metadata::isEmpty() const
 {
-    return name.isEmpty() && comments.isEmpty() && bannerCard.isEmpty() && tags.isEmpty() && playmat.card.isEmpty();
+    return name.isEmpty() && comments.isEmpty() && bannerCard.isEmpty() && commanders.isEmpty() && tags.isEmpty() &&
+           playmat.card.isEmpty();
 }
 
 bool DeckList::Metadata::readElement(QXmlStreamReader *xml, const QString &childName)
@@ -110,6 +111,19 @@ bool DeckList::Metadata::readElement(QXmlStreamReader *xml, const QString &child
         bannerCard = readBannerCard(xml);
     } else if (childName == "playmatCard") {
         playmat = readPlaymatCard(xml);
+    } else if (childName == "commanders") {
+        commanders.clear();
+        while (xml->readNextStartElement()) {
+            if (xml->name().toString() == "commander") {
+                // Same shape as bannerCard: providerId attribute, card name as text.
+                const CardRef commander = readBannerCard(xml);
+                if (!commander.name.isEmpty() && !commanders.contains(commander)) {
+                    commanders.append(commander);
+                }
+            } else {
+                xml->skipCurrentElement();
+            }
+        }
     } else if (childName == "tags") {
         tags.clear(); // Clear existing tags
         while (xml->readNextStartElement()) {
@@ -144,6 +158,18 @@ void DeckList::Metadata::write(QXmlStreamWriter *xml, bool includeLastLoadedTime
         xml->writeCharacters(playmat.card.name);
         xml->writeEndElement();
     }
+    // Only written when set, so decks without commanders serialise exactly as before
+    // (and keep their content hash). Older clients skip the unknown element.
+    if (!commanders.isEmpty()) {
+        xml->writeStartElement("commanders");
+        for (const CardRef &commander : commanders) {
+            xml->writeStartElement("commander");
+            xml->writeAttribute("providerId", commander.providerId);
+            xml->writeCharacters(commander.name);
+            xml->writeEndElement();
+        }
+        xml->writeEndElement();
+    }
     xml->writeTextElement("comments", comments);
 
     // Write tags
@@ -168,6 +194,12 @@ DeckList::DeckList(const Metadata &metadata,
                    const QMap<QString, SideboardPlan> &sideboardPlans)
     : metadata(metadata), sideboardPlans(sideboardPlans), tree(tree)
 {
+}
+
+bool DeckList::isCommander(const QString &cardName) const
+{
+    return std::any_of(metadata.commanders.cbegin(), metadata.commanders.cend(),
+                       [&cardName](const CardRef &commander) { return commander.name == cardName; });
 }
 
 QList<MoveCard_ToZone> DeckList::getCurrentSideboardPlan() const

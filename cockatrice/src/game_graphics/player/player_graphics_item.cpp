@@ -11,6 +11,7 @@
 #include "../hand_counter.h"
 #include "../zones/hand_zone.h"
 #include "../zones/pile_zone.h"
+#include "../zones/command_zone.h"
 #include "../zones/stack_zone.h"
 #include "../zones/table_zone.h"
 #include "libcockatrice/card/card_info.h"
@@ -107,6 +108,11 @@ PlayerGraphicsItem::PlayerGraphicsItem(PlayerLogic *_player) : player(_player)
 
     connect(this, &PlayerGraphicsItem::playmatChanged, tableZoneGraphicsItem, &TableZone::onPlaymatChanged);
     connect(this, &PlayerGraphicsItem::playmatChanged, stackZoneGraphicsItem, &StackZone::onPlaymatChanged);
+    connect(this, &PlayerGraphicsItem::playmatChanged, commandZoneGraphicsItem, &CommandZone::onPlaymatChanged);
+    connect(player, &PlayerLogic::commandZoneAvailabilityChanged, this,
+            &PlayerGraphicsItem::onCommandZoneAvailabilityChanged);
+    commandZoneVisible = player->hasCommandZone();
+    commandZoneGraphicsItem->setVisible(commandZoneVisible);
 
     updateBoundingRect();
 
@@ -158,6 +164,8 @@ void PlayerGraphicsItem::initializeZones()
     stackZoneGraphicsItem =
         new StackZone(player->getStackZone(), static_cast<int>(tableZoneGraphicsItem->boundingRect().height()), this);
 
+    commandZoneGraphicsItem = new CommandZone(player->getCommandZone(), CommandZone::defaultHeight(), this);
+
     handZoneGraphicsItem =
         new HandZone(player->getHandZone(), static_cast<int>(tableZoneGraphicsItem->boundingRect().height()), this);
     connect(player->getPlayerActions(), &PlayerActions::requestSortHand, handZoneGraphicsItem, &HandZone::sortHand);
@@ -172,6 +180,7 @@ void PlayerGraphicsItem::initializeZones()
     zoneGraphicsItems.insert(player->getSideboardZone()->getName(), sideboardGraphicsItem);
     zoneGraphicsItems.insert(player->getTableZone()->getName(), tableZoneGraphicsItem);
     zoneGraphicsItems.insert(player->getStackZone()->getName(), stackZoneGraphicsItem);
+    zoneGraphicsItems.insert(player->getCommandZone()->getName(), commandZoneGraphicsItem);
     zoneGraphicsItems.insert(player->getHandZone()->getName(), handZoneGraphicsItem);
 }
 
@@ -356,12 +365,12 @@ void PlayerGraphicsItem::rearrangeZones()
                 handVisible = false;
             }
 
-            stackZoneGraphicsItem->setPos(base);
+            positionStackColumn(base);
             base += QPointF(stackZoneGraphicsItem->boundingRect().width(), 0);
 
             tableZoneGraphicsItem->setPos(base);
         } else {
-            stackZoneGraphicsItem->setPos(base);
+            positionStackColumn(base);
 
             tableZoneGraphicsItem->setPos(base.x() + stackZoneGraphicsItem->boundingRect().width(), 0);
             base += QPointF(0, tableZoneGraphicsItem->boundingRect().height());
@@ -381,7 +390,7 @@ void PlayerGraphicsItem::rearrangeZones()
         handZoneGraphicsItem->setPos(base);
         base += QPointF(handZoneGraphicsItem->boundingRect().width(), 0);
 
-        stackZoneGraphicsItem->setPos(base);
+        positionStackColumn(base);
         base += QPointF(stackZoneGraphicsItem->boundingRect().width(), 0);
 
         tableZoneGraphicsItem->setPos(base);
@@ -391,6 +400,38 @@ void PlayerGraphicsItem::rearrangeZones()
     tableZoneGraphicsItem->reorganizeCards();
     updateBoundingRect();
     rearrangeCounters();
+}
+
+void PlayerGraphicsItem::positionStackColumn(const QPointF &topLeft)
+{
+    const qreal columnHeight = tableZoneGraphicsItem->boundingRect().height();
+    if (!commandZoneVisible) {
+        stackZoneGraphicsItem->setHeight(columnHeight);
+        stackZoneGraphicsItem->setPos(topLeft);
+        return;
+    }
+
+    const qreal commandHeight = commandZoneGraphicsItem->boundingRect().height();
+    stackZoneGraphicsItem->setHeight(columnHeight - commandHeight);
+    if (mirrored) {
+        // Mirrored players are drawn upside down, so keep the command zone on the
+        // side of the column that faces the middle of the board for both players.
+        stackZoneGraphicsItem->setPos(topLeft);
+        commandZoneGraphicsItem->setPos(topLeft + QPointF(0, columnHeight - commandHeight));
+    } else {
+        commandZoneGraphicsItem->setPos(topLeft);
+        stackZoneGraphicsItem->setPos(topLeft + QPointF(0, commandHeight));
+    }
+}
+
+void PlayerGraphicsItem::onCommandZoneAvailabilityChanged(bool available)
+{
+    if (commandZoneVisible == available) {
+        return;
+    }
+    commandZoneVisible = available;
+    commandZoneGraphicsItem->setVisible(available);
+    rearrangeZones();
 }
 
 void PlayerGraphicsItem::updateBoundingRect()

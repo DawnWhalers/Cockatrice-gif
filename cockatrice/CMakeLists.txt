@@ -138,6 +138,7 @@ set(cockatrice_SOURCES
     src/game_graphics/zones/pile_zone.cpp
     src/game_graphics/zones/select_zone.cpp
     src/game_graphics/zones/stack_zone.cpp
+    src/game_graphics/zones/command_zone.cpp
     src/game_graphics/zones/table_zone.cpp
     src/game_graphics/zones/view_zone.cpp
     src/game_graphics/zones/view_zone_widget.cpp

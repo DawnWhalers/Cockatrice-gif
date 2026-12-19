@@ -1,5 +1,7 @@
 #include "deck_state_manager.h"
 
+#include <algorithm>
+
 #include "../../../client/settings/cache_settings.h"
 #include "deck_list_model.h"
 #include "libcockatrice/card/card_info.h"
@@ -165,6 +167,39 @@ void DeckStateManager::setBannerCard(const CardRef &bannerCard)
     deckList->setBannerCard(bannerCard);
 
     doMetadataModified();
+}
+
+void DeckStateManager::setCommanders(const QList<CardRef> &commanders)
+{
+    if (deckList->getCommanders() == commanders) {
+        return;
+    }
+
+    QStringList names;
+    for (const CardRef &commander : commanders) {
+        names.append(commander.name);
+    }
+    requestHistorySave(names.isEmpty() ? tr("Cleared commander") : tr("Set commander to %1").arg(names.join(", ")));
+    deckList->setCommanders(commanders);
+
+    doMetadataModified();
+}
+
+void DeckStateManager::toggleCommander(const CardRef &card)
+{
+    if (card.name.isEmpty()) {
+        return;
+    }
+
+    QList<CardRef> commanders = deckList->getCommanders();
+    const auto existing = std::find_if(commanders.begin(), commanders.end(),
+                                       [&card](const CardRef &commander) { return commander.name == card.name; });
+    if (existing != commanders.end()) {
+        commanders.erase(existing);
+    } else {
+        commanders.append(card);
+    }
+    setCommanders(commanders);
 }
 
 void DeckStateManager::setPlaymat(const PlaymatInfo &playmat)

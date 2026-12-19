@@ -21,6 +21,12 @@ private:
     QMap<int, Server_Counter *> counters;
     QList<int> lastDrawList;
 
+    /**
+     * @brief Moves one copy of each of the deck's commanders into the command zone.
+     * Looks in the library first, then the sideboard. Missing commanders are skipped.
+     */
+    void moveCommandersToCommandZone(Server_CardZone *deckZone, Server_CardZone *sbZone, Server_CardZone *commandZone);
+
 public:
     Server_Player(Server_Game *_game,
                   int _playerId,

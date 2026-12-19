@@ -10,6 +10,7 @@
 #include "../board/arrow_data.h"
 #include "../board/counter_state.h"
 #include "../zones/card_zone_logic.h"
+#include "../zones/command_zone_logic.h"
 #include "../zones/hand_zone_logic.h"
 #include "../zones/pile_zone_logic.h"
 #include "../zones/stack_zone_logic.h"
@@ -90,6 +91,8 @@ signals:
     void arrowDeleteRequested(int creatorId, int arrowId);
     void arrowDeleted(int creatorId, int arrowId);
     void arrowsClearedLocally(); // fires on clear() and processPlayerInfo
+    /** @brief Emitted when the server starts or stops providing a command zone for this player. */
+    void commandZoneAvailabilityChanged(bool available);
 
 public slots:
     void setActive(bool _active);
@@ -213,6 +216,20 @@ public:
         return qobject_cast<StackZoneLogic *>(zones.value(ZoneNames::STACK));
     }
 
+    CommandZoneLogic *getCommandZone()
+    {
+        return qobject_cast<CommandZoneLogic *>(zones.value(ZoneNames::COMMAND));
+    }
+
+    /**
+     * @brief Whether the server created a command zone for this player in the current game.
+     * Servers without Commander support never send one, so the zone stays hidden there.
+     */
+    bool hasCommandZone() const
+    {
+        return commandZoneAvailable;
+    }
+
     HandZoneLogic *getHandZone()
     {
         return qobject_cast<HandZoneLogic *>(zones.value(ZoneNames::HAND));
@@ -276,6 +293,7 @@ private:
 
     bool active;
     bool conceded;
+    bool commandZoneAvailable = false; ///< Set from the zones the server sends; see hasCommandZone()
 
     DeckList deck;
 

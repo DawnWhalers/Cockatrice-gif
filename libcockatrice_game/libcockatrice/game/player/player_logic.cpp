@@ -57,6 +57,7 @@ void PlayerLogic::initializeZones()
     addZone(new PileZoneLogic(this, ZoneNames::SIDEBOARD, false, false, false, this));
     addZone(new TableZoneLogic(this, ZoneNames::TABLE, true, false, true, this));
     addZone(new StackZoneLogic(this, ZoneNames::STACK, true, false, true, this));
+    addZone(new CommandZoneLogic(this, ZoneNames::COMMAND, true, false, true, this));
     bool visibleHand = isControllable() || (game->getPlayerManager()->getLocalRoles().isSpectator &&
                                             game->getGameMetaInfo()->spectatorsOmniscient());
     addZone(new HandZoneLogic(this, ZoneNames::HAND, false, false, visibleHand, this));
@@ -113,6 +114,8 @@ void PlayerLogic::processPlayerInfo(const ServerInfo_Player &info)
                                       ZoneNames::TABLE,
                                       /* StackZone */
                                       ZoneNames::STACK,
+                                      /* CommandZone */
+                                      ZoneNames::COMMAND,
                                       /* HandZone */
                                       ZoneNames::HAND};
     clearCounters();
@@ -130,6 +133,19 @@ void PlayerLogic::processPlayerInfo(const ServerInfo_Player &info)
     emit clearCustomZonesMenu();
 
     const int zoneListSize = info.zone_list_size();
+
+    bool serverSentCommandZone = false;
+    for (int i = 0; i < zoneListSize; ++i) {
+        if (info.zone_list(i).name() == ZoneNames::COMMAND) {
+            serverSentCommandZone = true;
+            break;
+        }
+    }
+    if (serverSentCommandZone != commandZoneAvailable) {
+        commandZoneAvailable = serverSentCommandZone;
+        emit commandZoneAvailabilityChanged(commandZoneAvailable);
+    }
+
     for (int i = 0; i < zoneListSize; ++i) {
         const ServerInfo_Zone &zoneInfo = info.zone_list(i);
 

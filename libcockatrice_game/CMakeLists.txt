@@ -23,6 +23,7 @@ set(HEADERS
     libcockatrice/game/translation.h
     libcockatrice/game/zones/card_zone_algorithms.h
     libcockatrice/game/zones/card_zone_logic.h
+    libcockatrice/game/zones/command_zone_logic.h
     libcockatrice/game/zones/hand_zone_logic.h
     libcockatrice/game/zones/pile_zone_logic.h
     libcockatrice/game/zones/stack_zone_logic.h
@@ -51,6 +52,7 @@ add_library(
   libcockatrice/game/player/player_manager.cpp
   libcockatrice/game/replay.cpp
   libcockatrice/game/zones/card_zone_logic.cpp
+  libcockatrice/game/zones/command_zone_logic.cpp
   libcockatrice/game/zones/hand_zone_logic.cpp
   libcockatrice/game/zones/pile_zone_logic.cpp
   libcockatrice/game/zones/stack_zone_logic.cpp
