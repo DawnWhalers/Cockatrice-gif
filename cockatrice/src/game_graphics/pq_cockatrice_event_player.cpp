@@ -390,7 +390,26 @@ bool pqCockatriceEventPlayer::playMoveCard(QObject *object, const QString &argum
         return false;
     }
 
-    auto *dstZone = findZoneInScene(scene, dstZoneName);
+    // Every player has a zone with each name. An optional fourth argument "own"
+    // picks the destination on the same player's side as the card; without it the
+    // first zone with that name is used.
+    const bool ownSide = parts.size() > 3 && parts[3].trimmed() == QLatin1String("own");
+    QGraphicsItem *dstZone = nullptr;
+    auto *sourceZone = static_cast<CardItem *>(card)->getZone();
+    for (QGraphicsItem *gi : ownSide ? scene->items() : QList<QGraphicsItem *>()) {
+        if (gi->type() != typeZone) {
+            continue;
+        }
+        auto *zone = static_cast<CardZone *>(gi);
+        if (zone->getLogic() && zone->getLogic()->getName() == dstZoneName && sourceZone &&
+            zone->getLogic()->getPlayer() == sourceZone->getPlayer()) {
+            dstZone = zone;
+            break;
+        }
+    }
+    if (!dstZone) {
+        dstZone = findZoneInScene(scene, dstZoneName);
+    }
     if (!dstZone) {
         qCCritical(PQ_COCKATRICE_EVENT_PLAYER) << "moveCard: destination zone" << dstZoneName << "not found";
         return false;

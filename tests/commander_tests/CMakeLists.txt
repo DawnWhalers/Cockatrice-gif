@@ -22,3 +22,13 @@ cockatrice_add_test(
   LABELS
   server
 )
+
+cockatrice_add_test(
+  NAME
+  commander_text_import_test
+  SOURCES
+  commander_text_import_test.cpp
+  LIBS
+  libcockatrice_deck_list
+  libcockatrice_utility
+)

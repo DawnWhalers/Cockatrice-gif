@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cockatrice_deck version="1">
+    <deckname>Edgar</deckname>
+    <commanders>
+        <commander providerId="">Edgar Markov</commander>
+    </commanders>
+    <comments></comments>
+    <zone name="main">
+        <card number="1" name="Edgar Markov"/>
+        <card number="1" name="Sol Ring"/>
+        <card number="98" name="Mountain"/>
+    </zone>
+</cockatrice_deck>

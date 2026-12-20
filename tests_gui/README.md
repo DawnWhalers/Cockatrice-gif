@@ -103,7 +103,7 @@ A test is an `<events>` list. Widgets are named by their path from the main wind
 | `clickCard`      | `card,zone`                       | double click the card found in that zone (plays it from hand)                   |
 | `flipCard`       | `card,zone`                       | right-click → *Turn Over*                                                       |
 | `cardAction`     | `card,zone,label`                 | right-click → first menu entry whose label contains `label` (submenus included) |
-| `moveCard`       | `card,srcZone,dstZone`            | drags the card onto the destination zone                                        |
+| `moveCard`       | `card,srcZone,dstZone[,own]`      | drags the card onto the destination zone; `own` uses the card owner's zone      |
 | `drawArrow`      | `srcCard,srcZone,dstCard,dstZone` | right-drag an arrow between two cards                                           |
 | `createToken`    | `name,color,pt`                   | creates a token as the active local player                                      |
 | `selectItem`     | `item label`                      | selects the tree/list entry with that label                                     |

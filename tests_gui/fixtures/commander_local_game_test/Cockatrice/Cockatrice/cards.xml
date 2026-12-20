@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cockatrice_carddatabase version="4">
+    <sets>
+        <set><name>TST</name><longname>Commander Test Set</longname><settype>Custom</settype><releasedate>2026-12-20</releasedate></set>
+    </sets>
+    <cards>
+        <card>
+            <name>Edgar Markov</name>
+            <set>TST</set>
+            <tablerow>2</tablerow>
+            <text>Eminence. First strike, haste. Whenever Edgar Markov attacks, put a +1/+1 counter on each Vampire you control.</text>
+            <prop>
+                <colors>WBR</colors>
+                <manacost>3RWB</manacost>
+                <cmc>6</cmc>
+                <type>Legendary Creature — Vampire Knight</type>
+                <maintype>Creature</maintype>
+                <pt>4/4</pt>
+            </prop>
+        </card>
+        <card>
+            <name>The Ur-Dragon</name>
+            <set>TST</set>
+            <tablerow>2</tablerow>
+            <text>Eminence. Flying. Whenever one or more Dragons you control attack, draw that many cards.</text>
+            <prop>
+                <colors>WUBRG</colors>
+                <manacost>4WUBRG</manacost>
+                <cmc>9</cmc>
+                <type>Legendary Creature — Dragon Avatar</type>
+                <maintype>Creature</maintype>
+                <pt>10/10</pt>
+            </prop>
+        </card>
+        <card>
+            <name>Sol Ring</name>
+            <set>TST</set>
+            <tablerow>1</tablerow>
+            <text>{T}: Add {C}{C}.</text>
+            <prop>
+                <colors></colors>
+                <manacost>1</manacost>
+                <cmc>1</cmc>
+                <type>Artifact</type>
+                <maintype>Artifact</maintype>
+                
+            </prop>
+        </card>
+        <card>
+            <name>Forest</name>
+            <set>TST</set>
+            <tablerow>0</tablerow>
+            <text>({T}: Add {G}.)</text>
+            <prop>
+                <colors>G</colors>
+                <manacost></manacost>
+                <cmc>0</cmc>
+                <type>Basic Land — Forest</type>
+                <maintype>Land</maintype>
+                
+            </prop>
+        </card>
+        <card>
+            <name>Mountain</name>
+            <set>TST</set>
+            <tablerow>0</tablerow>
+            <text>({T}: Add {R}.)</text>
+            <prop>
+                <colors>R</colors>
+                <manacost></manacost>
+                <cmc>0</cmc>
+                <type>Basic Land — Mountain</type>
+                <maintype>Land</maintype>
+                
+            </prop>
+        </card>
+    </cards>
+</cockatrice_carddatabase>
