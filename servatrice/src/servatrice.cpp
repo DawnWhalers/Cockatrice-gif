@@ -1359,6 +1359,20 @@ int Servatrice::getMaxCommandCountPerInterval() const
     return settingsCache->value("security/max_command_count_per_interval", 20).toInt();
 }
 
+bool Servatrice::isFloodLimitExemptUser(const QString &userName) const
+{
+    if (userName.isEmpty()) {
+        return false;
+    }
+    const QStringList names = settingsCache->value("security/rate_limit_exempt_users", "").toString().split(',');
+    for (const QString &name : names) {
+        if (name.trimmed() == userName) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int Servatrice::getServerStatusUpdateTime() const
 {
     return settingsCache->value("server/statusupdate", 15000).toInt();

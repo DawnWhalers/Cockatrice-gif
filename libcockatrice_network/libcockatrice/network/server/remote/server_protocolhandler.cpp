@@ -372,7 +372,7 @@ Response::ResponseCode Server_ProtocolHandler::processGameCommandContainer(const
 
     resetIdleTimer();
 
-    int commandCountingInterval = server->getCommandCountingInterval();
+    int commandCountingInterval = isFloodLimitExempt() ? 0 : server->getCommandCountingInterval();
     int maxCommandCountPerInterval = server->getMaxCommandCountPerInterval();
     GameEventStorage ges;
     Response::ResponseCode finalResponseCode = Response::RespOk;
@@ -1044,9 +1044,15 @@ Server_ProtocolHandler::cmdLeaveRoom(const Command_LeaveRoom & /*cmd*/, Server_R
     return Response::RespOk;
 }
 
+bool Server_ProtocolHandler::isFloodLimitExempt() const
+{
+    return userInfo && (userInfo->user_level() & ServerInfo_User::IsRegistered) &&
+           server->isFloodLimitExemptUser(QString::fromStdString(userInfo->name()));
+}
+
 bool Server_ProtocolHandler::addSaidMessageSize(int size)
 {
-    if (server->getMessageCountingInterval() <= 0) {
+    if (server->getMessageCountingInterval() <= 0 || isFloodLimitExempt()) {
         return true;
     }
 

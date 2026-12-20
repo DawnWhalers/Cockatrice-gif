@@ -495,6 +495,10 @@ command_counting_interval=10
 ; Maximum number of game commands in an interval before new commands gets dropped; default is 20
 max_command_count_per_interval=20
 
+; Registered accounts that skip the chat and command flood limits above, for example a bot that
+; plays a seat and sends many commands. Comma separated, exact user names. Default empty.
+;rate_limit_exempt_users=""
+
 [reporting]
 ; Maximum number of user reports a single user can file per day; default is 10; set to 0 to disable the limit
 max_reports_per_day=10

@@ -177,6 +177,11 @@ public:
     {
         return 0;
     }
+    /// True when this registered account skips the chat and command flood limits (e.g. a bot seat).
+    virtual bool isFloodLimitExemptUser(const QString & /*userName*/) const
+    {
+        return false;
+    }
     virtual int getMaxUserTotal() const
     {
         return 9999999;

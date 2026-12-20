@@ -208,6 +208,8 @@ public:
 
     int getLastCommandTime() const override;
     bool addSaidMessageSize(int size) override;
+    /// Registered account listed in the server's rate-limit exemptions (see Server::isFloodLimitExemptUser).
+    bool isFloodLimitExempt() const;
     virtual void processCommandContainer(const CommandContainer &cont);
 
     void sendProtocolItem(const Response &item) override;
