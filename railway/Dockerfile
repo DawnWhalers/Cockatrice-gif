@@ -54,6 +54,7 @@ RUN apt-get update \
 
 COPY --from=build /usr/local /usr/local
 COPY servatrice/servatrice.sql /opt/servatrice/servatrice.sql
+COPY servatrice/migrations /opt/servatrice/migrations
 COPY railway/entrypoint.sh /opt/servatrice/entrypoint.sh
 RUN chmod 755 /opt/servatrice/entrypoint.sh
 

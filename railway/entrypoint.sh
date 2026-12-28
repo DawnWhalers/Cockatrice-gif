@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts Servatrice on Railway.
 # 1. Waits for the database.
-# 2. Loads the schema the first time.
+# 2. Loads the schema the first time, or applies any pending migrations.
 # 3. Writes servatrice.ini from environment variables.
 # 4. Makes the bot account if it doesn't exist.
 #
@@ -41,6 +41,29 @@ if [ -z "$(db -N -e "SHOW TABLES LIKE 'cockatrice_schema_version'")" ]; then
   echo "Loading the database schema..."
   db < /opt/servatrice/servatrice.sql
 fi
+
+# Bring an older database up to the schema this build expects, one migration at a time.
+# Each file is named servatrice_<from>_to_<to>.sql and ends by updating the version row.
+MIGRATIONS_DIR="${MIGRATIONS_DIR:-/opt/servatrice/migrations}"
+schema_version() { db -N -e 'SELECT version FROM cockatrice_schema_version LIMIT 1'; }
+version=$(schema_version)
+while :; do
+  from=$(printf '%04d' "$version")
+  next=""
+  for f in "$MIGRATIONS_DIR"/servatrice_"$from"_to_*.sql; do
+    [ -f "$f" ] && next="$f"
+  done
+  [ -n "$next" ] || break
+  echo "Updating the database schema from version $version with $(basename "$next")..."
+  db < "$next"
+  new_version=$(schema_version)
+  if [ "$new_version" = "$version" ]; then
+    echo "Migration $(basename "$next") did not change the schema version" >&2
+    exit 1
+  fi
+  version=$new_version
+done
+echo "Database schema version $version"
 
 mkdir -p /data
 umask 077
