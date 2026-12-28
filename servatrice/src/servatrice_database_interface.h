@@ -23,7 +23,7 @@
 
 class QSqlQuery;
 
-#define DATABASE_SCHEMA_VERSION 41
+#define DATABASE_SCHEMA_VERSION 42
 
 class Servatrice;
 
@@ -214,7 +214,9 @@ public:
                       bool passwordNeedsHash,
                       const QString &emailAddress,
                       const QString &country,
+                      const QString &displayName,
                       bool active = false) override;
+    bool displayNameIsTaken(const QString &name, const QString &ownUserName) override;
     bool activateUser(const QString &userName, const QString &token) override;
     bool addActivationEmail(const QString &userName) override;
     void updateUsersClientID(const QString &userName, const QString &userClientID) override;

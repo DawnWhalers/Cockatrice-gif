@@ -34,6 +34,7 @@
 #include <libcockatrice/protocol/pb/session_commands.pb.h>
 #include <libcockatrice/protocol/pending_command.h>
 #include <libcockatrice/utility/qt_utils.h>
+#include <libcockatrice/protocol/user_display_name.h>
 #include <string>
 #include <sys/types.h>
 
@@ -60,8 +61,10 @@ UserInfoBox::UserInfoBox(AbstractClient *_client, bool _editable, QWidget *paren
     auto *mainLayout = new QGridLayout;
     mainLayout->addLayout(avatarLayout, 0, 0, 1, 3);
     mainLayout->addLayout(userIconAndNameLayout, 1, 0, 1, 3);
-    mainLayout->addWidget(&realNameLabel1, 2, 0, 1, 1);
-    mainLayout->addWidget(&realNameLabel2, 2, 1, 1, 2);
+    mainLayout->addWidget(&userNameLabel1, 2, 0, 1, 1);
+    mainLayout->addWidget(&userNameLabel2, 2, 1, 1, 2);
+    mainLayout->addWidget(&realNameLabel1, 6, 0, 1, 1);
+    mainLayout->addWidget(&realNameLabel2, 6, 1, 1, 2);
     mainLayout->addWidget(&countryLabel1, 3, 0, 1, 1);
     mainLayout->addWidget(&countryLabel2, 3, 1, 1, 1, Qt::AlignCenter);
     mainLayout->addWidget(&countryLabel3, 3, 2, 1, 1);
@@ -77,7 +80,7 @@ UserInfoBox::UserInfoBox(AbstractClient *_client, bool _editable, QWidget *paren
         buttonsLayout->addWidget(&passwordButton);
         buttonsLayout->addWidget(&avatarButton);
         buttonsLayout->addWidget(&bannerCardButton);
-        mainLayout->addLayout(buttonsLayout, 7, 0, 1, 3);
+        mainLayout->addLayout(buttonsLayout, 8, 0, 1, 3);
 
         connect(&editButton, &QPushButton::clicked, this, &UserInfoBox::actEdit);
         connect(&passwordButton, &QPushButton::clicked, this, &UserInfoBox::actPassword);
@@ -103,6 +106,7 @@ void UserInfoBox::applyInterfaceDefaultFont()
 void UserInfoBox::retranslateUi()
 {
     realNameLabel1.setText(tr("Real Name:"));
+    userNameLabel1.setText(tr("User Name:"));
     countryLabel1.setText(tr("Location:"));
     userLevelLabel1.setText(tr("User Level:"));
     accountAgeLabel1.setText(tr("Account Age:"));
@@ -130,7 +134,9 @@ void UserInfoBox::updateInfo(const ServerInfo_User &user)
         hasAvatar = true;
     }
 
-    nameLabel.setText(QString::fromStdString(user.name()));
+    // The big name is what other players see; the login name sits on its own row.
+    nameLabel.setText(userDisplayName(user));
+    userNameLabel2.setText(QString::fromStdString(user.name()));
     realNameLabel2.setText(QString::fromStdString(user.real_name()));
     QString country = QString::fromStdString(user.country());
 
@@ -243,14 +249,18 @@ void UserInfoBox::actEditInternal(const Response &r)
     QString email = QString::fromStdString(user.email());
     QString country = QString::fromStdString(user.country());
     QString realName = QString::fromStdString(user.real_name());
+    QString displayName = QString::fromStdString(user.display_name());
 
-    DlgEditUser dlg(this, email, country, realName);
+    DlgEditUser dlg(this, email, country, realName, displayName);
     if (!dlg.exec()) {
         return;
     }
 
     Command_AccountEdit cmd;
     cmd.set_real_name(dlg.getRealName().toStdString());
+    if (dlg.getDisplayName() != displayName) {
+        cmd.set_display_name(dlg.getDisplayName().toStdString());
+    }
     if (client->getServerSupportsPasswordHash()) {
         if (email != dlg.getEmail()) {
             // real password is required to change email
@@ -367,7 +377,7 @@ void UserInfoBox::actBannerCard()
             QMessageBox::critical(this, tr("Error"),
                                   tr("The selected card is blacklisted on this server or another error occurred."));
         } else {
-            updateInfo(nameLabel.text()); // re-fetch so currentUserInfo reflects the change
+            updateInfo(QString::fromStdString(currentUserInfo.name())); // re-fetch so currentUserInfo reflects the change
             QMessageBox::information(this, tr("Information"),
                                      p.cardName.isEmpty() ? tr("Banner card removed.") : tr("Banner card updated."));
         }
@@ -379,7 +389,7 @@ void UserInfoBox::processEditResponse(const Response &r)
 {
     switch (r.response_code()) {
         case Response::RespOk:
-            updateInfo(nameLabel.text());
+            updateInfo(QString::fromStdString(currentUserInfo.name()));
             QMessageBox::information(this, tr("Information"), tr("User information updated."));
             break;
         case Response::RespFunctionNotAllowed:
@@ -388,6 +398,15 @@ void UserInfoBox::processEditResponse(const Response &r)
             break;
         case Response::RespWrongPassword:
             QMessageBox::critical(this, tr("Error"), tr("The entered password does not match your account."));
+            break;
+        case Response::RespDisplayNameInvalid:
+            QMessageBox::critical(this, tr("Error"),
+                                  tr("That display name isn't allowed. Display names are 2 to 24 characters of "
+                                     "letters, numbers, single spaces and _-.'!?&()"));
+            break;
+        case Response::RespDisplayNameTaken:
+            QMessageBox::critical(this, tr("Error"),
+                                  tr("Another player already uses that name as a display name or user name."));
             break;
         case Response::RespInternalError:
         default:
@@ -424,7 +443,7 @@ void UserInfoBox::processAvatarResponse(const Response &r)
 {
     switch (r.response_code()) {
         case Response::RespOk:
-            updateInfo(nameLabel.text());
+            updateInfo(QString::fromStdString(currentUserInfo.name()));
             QMessageBox::information(this, tr("Information"), tr("Avatar updated."));
             break;
         case Response::RespFunctionNotAllowed:

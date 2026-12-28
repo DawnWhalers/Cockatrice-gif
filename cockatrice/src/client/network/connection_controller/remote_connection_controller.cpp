@@ -427,7 +427,8 @@ void ConnectionController::registerToServer()
     DlgRegister dlg(dialogParent);
     if (dlg.exec()) {
         remoteClient->registerToServer(dlg.getHost(), static_cast<unsigned int>(dlg.getPort()), dlg.getPlayerName(),
-                                       dlg.getPassword(), dlg.getEmail(), dlg.getCountry(), dlg.getRealName());
+                                       dlg.getPassword(), dlg.getEmail(), dlg.getCountry(), dlg.getRealName(),
+                                       dlg.getDisplayName());
     }
 }
 
@@ -755,6 +756,17 @@ void ConnectionController::onRegisterError(int r, QString reasonStr, quint32 end
         }
         case Response::RespUsernameInvalid: {
             QMessageBox::critical(dialogParent, tr("Error"), extractInvalidUsernameMessage(reasonStr));
+            break;
+        }
+        case Response::RespDisplayNameInvalid: {
+            QMessageBox::critical(dialogParent, tr("Registration denied"),
+                                  reasonStr.isEmpty() ? tr("That display name isn't allowed on this server.")
+                                                      : reasonStr);
+            break;
+        }
+        case Response::RespDisplayNameTaken: {
+            QMessageBox::critical(dialogParent, tr("Registration denied"),
+                                  tr("Another player already uses that display name."));
             break;
         }
         case Response::RespRegistrationFailed: {

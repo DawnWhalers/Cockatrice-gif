@@ -131,7 +131,7 @@ QMenu *PlayerMenu::updateCardMenu(CardState *card)
 
 void PlayerMenu::retranslateUi()
 {
-    playerMenu->setTitle(tr("Player \"%1\"").arg(player->getLogic()->getPlayerInfo().getName()));
+    playerMenu->setTitle(tr("Player \"%1\"").arg(player->getLogic()->getPlayerInfo().getDisplayName()));
 
     for (auto *component : managedComponents) {
         component->retranslateUi();

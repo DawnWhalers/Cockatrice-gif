@@ -25,6 +25,7 @@
 #include <initializer_list>
 #include <libcockatrice/protocol/pb/serverinfo_game.pb.h>
 #include <libcockatrice/settings/game_filters_settings.h>
+#include <libcockatrice/protocol/user_display_name.h>
 
 enum GameListColumn
 {
@@ -143,7 +144,7 @@ QVariant GamesModel::data(const QModelIndex &index, int role) const
             switch (role) {
                 case SORT_ROLE:
                 case Qt::DisplayRole:
-                    return QString::fromStdString(getGameHost(gameentry).name());
+                    return userDisplayName(getGameHost(gameentry));
                 case Qt::DecorationRole: {
                     const ServerInfo_User &host = getGameHost(gameentry);
                     return UserLevelPixmapGenerator::generateIcon(13, UserLevelFlags(host.user_level()),
@@ -475,7 +476,9 @@ bool GamesProxyModel::filterAcceptsRow(int sourceRow) const
     if (!filters.hostNameFilters.isEmpty()) {
         bool found = false;
         for (const auto &hostNameFilter : filters.hostNameFilters) {
-            if (QString::fromStdString(getGameHost(game).name()).contains(hostNameFilter, Qt::CaseInsensitive)) {
+            const ServerInfo_User &host = getGameHost(game);
+            if (QString::fromStdString(host.name()).contains(hostNameFilter, Qt::CaseInsensitive) ||
+                userDisplayName(host).contains(hostNameFilter, Qt::CaseInsensitive)) {
                 found = true;
             }
         }

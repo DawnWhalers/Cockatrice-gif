@@ -54,7 +54,8 @@ signals:
                              const QString &_password,
                              const QString &_email,
                              const QString &_country,
-                             const QString &_realname);
+                             const QString &_realname,
+                             const QString &_displayName);
     void sigActivateToServer(const QString &_token);
     void sigDisconnectFromServer();
     void notifyUserAboutUpdate();
@@ -103,7 +104,8 @@ private slots:
                             const QString &_password,
                             const QString &_email,
                             const QString &_country,
-                            const QString &_realname);
+                            const QString &_realname,
+                            const QString &_displayName);
     void doRequestPasswordSalt();
     void doLogin();
     void doHashedLogin();
@@ -145,6 +147,8 @@ private:
     QString lastHostname;
     unsigned int lastPort;
     QString hashedPassword;
+    /** Display name to register with; empty registers without one. */
+    QString registerDisplayName;
     bool passwordNeedsMigration;
     //! \brief A previously stored "$scrypt$..." verifier used to authenticate
     //! without the plaintext password.
@@ -208,7 +212,8 @@ public:
                           const QString &_password,
                           const QString &_email,
                           const QString &_country,
-                          const QString &_realname);
+                          const QString &_realname,
+                          const QString &_displayName = QString());
     void activateToServer(const QString &_token);
     void disconnectFromServer();
     void requestForgotPasswordToServer(const QString &hostname, unsigned int port, const QString &_userName);

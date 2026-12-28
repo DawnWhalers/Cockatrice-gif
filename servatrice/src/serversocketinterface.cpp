@@ -21,6 +21,7 @@
 #include "serversocketinterface.h"
 
 #include "deck_tag_serialization.h"
+#include "display_name_rules.h"
 #include "email_parser.h"
 #include "forwarded_address.h"
 #include "libcockatrice/protocol/pb/admin_commands.pb.h"
@@ -2823,6 +2824,34 @@ Response::ResponseCode AbstractServerSocketInterface::cmdRegisterAccount(const C
         return Response::RespUserAlreadyExists;
     }
 
+    // Someone else already shows this name to other players, so a new login name can't take it either.
+    if (databaseInterface->displayNameIsTaken(userName, userName)) {
+        if (servatrice->getEnableRegistrationAudit()) {
+            databaseInterface->addAuditRecord(userName.simplified(), this->getAddress(), clientId.simplified(),
+                                              "REGISTER_ACCOUNT", "Username is another player's display name", false);
+        }
+
+        return Response::RespUserAlreadyExists;
+    }
+
+    QString displayName = QString::fromStdString(cmd.display_name());
+    if (cmd.has_display_name()) {
+        QString displayNameReason;
+        const Response::ResponseCode displayNameCheck = checkDisplayName(displayName, userName, displayNameReason);
+        if (displayNameCheck != Response::RespOk) {
+            if (servatrice->getEnableRegistrationAudit()) {
+                databaseInterface->addAuditRecord(userName.simplified(), this->getAddress(), clientId.simplified(),
+                                                  "REGISTER_ACCOUNT", "Display name refused", false);
+            }
+            Response_Register *re = new Response_Register;
+            re->set_denied_reason_str(displayNameReason.toStdString());
+            rc.setResponseExtension(re);
+            return displayNameCheck;
+        }
+    } else {
+        displayName.clear();
+    }
+
     const auto parsedEmailAddress = EmailParser::getParsedEmailAddress(parsedEmailParts);
     if (servatrice->getMaxAccountsPerEmail() > 0 &&
         databaseInterface->checkNumberOfUserAccounts(parsedEmailAddress) >= servatrice->getMaxAccountsPerEmail()) {
@@ -2901,7 +2930,8 @@ Response::ResponseCode AbstractServerSocketInterface::cmdRegisterAccount(const C
 
     bool requireEmailActivation = settingsCache->value("registration/requireemailactivation", true).toBool();
     bool regSucceeded = databaseInterface->registerUser(userName, realName, password, passwordNeedsHash,
-                                                        parsedEmailAddress, country, !requireEmailActivation);
+                                                        parsedEmailAddress, country, displayName,
+                                                        !requireEmailActivation);
 
     if (regSucceeded) {
         qCDebug(AbstractServerSocketInterfaceLog) << "Accepted register command for user:" << userName;
@@ -2933,6 +2963,31 @@ Response::ResponseCode AbstractServerSocketInterface::cmdRegisterAccount(const C
 
         return Response::RespRegistrationFailed;
     }
+}
+
+Response::ResponseCode
+AbstractServerSocketInterface::checkDisplayName(QString &displayName, const QString &ownUserName, QString &reason)
+{
+    displayName = DisplayNameRules::normalize(displayName);
+    if (displayName.isEmpty()) {
+        // No display name: the login name shows, which needs no further check.
+        return Response::RespOk;
+    }
+
+    DisplayNameRules::Limits limits;
+    limits.minLength = settingsCache->value("users/displaynameminlength", limits.minLength).toInt();
+    limits.maxLength = qMin(64, settingsCache->value("users/displaynamemaxlength", limits.maxLength).toInt());
+    limits.disallowedWords =
+        settingsCache->value("users/disallowedwords", "").toString().split(",", Qt::SkipEmptyParts);
+    if (!DisplayNameRules::isValid(displayName, limits, reason)) {
+        return Response::RespDisplayNameInvalid;
+    }
+
+    if (databaseInterface->displayNameIsTaken(displayName, ownUserName)) {
+        reason = QStringLiteral("Another player already uses that name.");
+        return Response::RespDisplayNameTaken;
+    }
+    return Response::RespOk;
 }
 
 bool AbstractServerSocketInterface::tooManyRegistrationAttempts(const QString &ipAddress)
@@ -3029,6 +3084,16 @@ Response::ResponseCode AbstractServerSocketInterface::cmdAccountEdit(const Comma
     }
 
     Server_DatabaseInterface::AccountUpdateRecord update;
+    if (cmd.has_display_name()) {
+        QString displayName = QString::fromStdString(cmd.display_name());
+        QString reason;
+        const Response::ResponseCode displayNameCheck = checkDisplayName(displayName, userName, reason);
+        if (displayNameCheck != Response::RespOk) {
+            return displayNameCheck;
+        }
+        update.hasDisplayName = true;
+        update.displayName = displayName;
+    }
     update.hasRealName = cmd.has_real_name();
     update.realName = realName;
     update.hasCountry = cmd.has_country();
@@ -3043,7 +3108,7 @@ Response::ResponseCode AbstractServerSocketInterface::cmdAccountEdit(const Comma
         }
     }
 
-    if (!update.hasRealName && !update.hasEmail && !update.hasCountry) {
+    if (!update.hasRealName && !update.hasEmail && !update.hasCountry && !update.hasDisplayName) {
         return Response::RespOk;
     }
 
@@ -3059,6 +3124,15 @@ Response::ResponseCode AbstractServerSocketInterface::cmdAccountEdit(const Comma
     }
     if (cmd.has_country()) {
         userInfo->set_country(country.toStdString());
+    }
+    if (update.hasDisplayName) {
+        // Games and rooms joined from now on show the new name; the client asks to log in again
+        // so the rooms and games already open catch up too.
+        if (update.displayName.isEmpty()) {
+            userInfo->clear_display_name();
+        } else {
+            userInfo->set_display_name(update.displayName.toStdString());
+        }
     }
 
     return Response::RespOk;

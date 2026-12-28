@@ -26,7 +26,8 @@ class UserInfoBox : public QWidget
 private:
     AbstractClient *client;
     bool editable;
-    QLabel avatarPic, userLevelIcon, nameLabel, realNameLabel1, realNameLabel2, countryLabel1, countryLabel2,
+    QLabel avatarPic, userLevelIcon, nameLabel, userNameLabel1, userNameLabel2, realNameLabel1, realNameLabel2,
+        countryLabel1, countryLabel2,
         countryLabel3, userLevelLabel1, userLevelLabel2, accountAgeLabel1, accountAgeLabel2;
     QPushButton editButton, passwordButton, avatarButton, bannerCardButton;
     QPixmap avatarPixmap;

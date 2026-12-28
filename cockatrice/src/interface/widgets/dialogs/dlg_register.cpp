@@ -376,6 +376,14 @@ DlgRegister::DlgRegister(QWidget *parent) : QDialog(parent)
     realnameEdit->setMaxLength(MAX_NAME_LENGTH);
     realnameLabel->setBuddy(realnameEdit);
 
+    displayNameLabel = new QLabel(tr("Display name:"));
+    displayNameEdit = new QLineEdit();
+    displayNameEdit->setMaxLength(64);
+    displayNameEdit->setPlaceholderText(tr("Optional, shown to other players"));
+    displayNameEdit->setToolTip(tr("The name other players see in rooms and games. You still log in with your "
+                                   "user name. Leave it empty to show your user name."));
+    displayNameLabel->setBuddy(displayNameEdit);
+
     // ── Layout ─────────────────────────────────────────────────────────
     auto *grid = new QGridLayout;
     grid->addWidget(serverGroupBox, 0, 0, 1, 2);
@@ -386,6 +394,8 @@ DlgRegister::DlgRegister(QWidget *parent) : QDialog(parent)
     grid->addWidget(portEdit, 3, 1);
     grid->addWidget(playernameLabel, 4, 0);
     grid->addWidget(playernameEdit, 4, 1);
+    grid->addWidget(displayNameLabel, 9, 0);
+    grid->addWidget(displayNameEdit, 9, 1);
     grid->addWidget(passwordLabel, 5, 0);
     grid->addWidget(passwordEdit, 5, 1);
     grid->addWidget(passwordConfirmationLabel, 6, 0);

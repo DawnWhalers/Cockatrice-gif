@@ -54,6 +54,8 @@ message Response {
         RespServerFull = 36;           // Server user limit reached
         RespEmailBlackListed = 37;     // Server has blocked the email address provided for registration for some reason
         RespPasswordChangeRequired = 38; // Server requires the user to change their password before proceeding
+        RespDisplayNameInvalid = 39;     // Display name breaks the server's rules (reason in denied_reason_str)
+        RespDisplayNameTaken = 40;       // Display name is already used as another account's display name or user name
     }
 
     // Type of response, used to route handling on the client

@@ -10,6 +10,7 @@ set(SOURCES libcockatrice/protocol/debug_pb_message.cpp libcockatrice/protocol/f
 
 set(HEADERS libcockatrice/protocol/debug_pb_message.h libcockatrice/protocol/featureset.h
             libcockatrice/protocol/get_pb_extension.h libcockatrice/protocol/pending_command.h
+            libcockatrice/protocol/user_display_name.h
 )
 
 target_sources(libcockatrice_protocol PRIVATE ${SOURCES} ${HEADERS})

@@ -55,6 +55,7 @@
 #include <libcockatrice/utility/qt_utils.h>
 #include <qnumeric.h>
 #include <string>
+#include <libcockatrice/protocol/user_display_name.h>
 
 class QAction;
 
@@ -208,6 +209,9 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
     const QRect rect = this->rect();
     const UserLevelFlags level(user.user_level());
     const QString userName = QString::fromStdString(user.name());
+    // Display name first; the login name follows when it differs, so people can still tell who it is.
+    const QString shownName =
+        userHasDisplayName(user) ? QString("%1 (%2)").arg(userDisplayName(user), userName) : userName;
     const QString privLevel = QString::fromStdString(user.privlevel());
 
     const bool dark = themeManager && themeManager->isDarkModeActive();
@@ -328,7 +332,7 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
     p.setFont(nf);
     p.setPen(online ? style.textOnline : style.textOffline);
     p.drawText(QRect(tx, ay, tw, AvatarSize / 2 + 4), Qt::AlignBottom | Qt::AlignLeft,
-               QFontMetrics(nf).elidedText(userName, Qt::ElideRight, tw));
+               QFontMetrics(nf).elidedText(shownName, Qt::ElideRight, tw));
 
     // Level / priv badge
     struct

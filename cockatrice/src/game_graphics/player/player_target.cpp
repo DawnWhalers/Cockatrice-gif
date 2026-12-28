@@ -36,6 +36,7 @@
 #include <qnumeric.h>
 #include <string>
 #include <sys/types.h>
+#include <libcockatrice/protocol/user_display_name.h>
 
 class CounterState;
 class QGraphicsItem;
@@ -222,7 +223,7 @@ void PlayerTarget::paint(QPainter *painter, const QStyleOptionGraphicsItem * /*o
     painter->save();
     resetPainterTransform(painter);
 
-    QString name = QString::fromStdString(info.name());
+    QString name = userDisplayName(info);
     if (name.size() > 13) {
         name = name.mid(0, 10) + "...";
     }

@@ -162,6 +162,15 @@ disallowedregexp=""
 ; Default 6.
 minpasswordlength = 6
 
+; Display names are what other players see in games, chat and user lists; people
+; still log in with their user name. A display name is optional (the user name
+; shows when it's empty), unique without regard to case, can't be another
+; account's user name, and may use letters, numbers, single spaces and _-.'!?&()
+; Words in disallowedwords are refused here too. Length limits, default 2 and 24
+; (at most 64).
+displaynameminlength=2
+displaynamemaxlength=24
+
 [registration]
 
 ; Servatrice can process registration requests to add new users on the fly.

@@ -44,6 +44,7 @@
 #include <libcockatrice/utility/card_ref.h>
 #include <qnamespace.h>
 #include <qobjectdefs.h>
+#include <libcockatrice/protocol/user_display_name.h>
 
 class QPoint;
 
@@ -366,7 +367,8 @@ void ChatView::appendMessage(QString message,
                                    .toImage());
             cursor.insertText(" ");
             cursor.setCharFormat(senderFormat);
-            cursor.insertText(userName);
+            // Show the display name; the link and everything keyed on the sender keep the login name.
+            cursor.insertText(userDisplayName(userInfo));
             cursor.insertText(": ");
             userMessagePositions[userName].append(cursor);
         }
@@ -393,21 +395,23 @@ void ChatView::appendMessage(QString message,
                 // entries used to render as fixed-level user tags. Resolve online users
                 // against the user list to turn their history entries into full user
                 // tags (correct level, name casing and moderation context menu).
-                QString displayName = sentBy;
+                QString senderName = sentBy;
+                QString shownName = sentBy;
                 // Offline users have no known level; render them as zero-level tags.
                 QString levelMarker = "0";
                 if (const ServerInfo_User *onlineUser = userListProxy->getOnlineUser(sentBy)) {
-                    displayName = QString::fromStdString(onlineUser->name());
+                    senderName = QString::fromStdString(onlineUser->name());
+                    shownName = userDisplayName(*onlineUser);
                     levelMarker = QString::number(onlineUser->user_level());
                 }
 
                 cursor.insertText(before); // add message timestamp
                 QTextCharFormat senderFormat(defaultFormat);
                 senderFormat.setAnchor(true);
-                senderFormat.setAnchorHref("user://" + levelMarker + "_" + displayName);
+                senderFormat.setAnchorHref("user://" + levelMarker + "_" + senderName);
                 cursor.setCharFormat(senderFormat);
-                cursor.insertText(displayName);                // add username with href so it shows the menu
-                userMessagePositions[displayName].append(pos); // save message position
+                cursor.insertText(shownName);                  // add the name with href so it shows the menu
+                userMessagePositions[senderName].append(pos); // save message position
                 message.remove(0, pos.relativePosition - 2);   // do not remove semicolon
             }
         } else {
