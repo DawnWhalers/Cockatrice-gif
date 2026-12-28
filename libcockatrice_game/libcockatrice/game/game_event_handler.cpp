@@ -62,6 +62,7 @@
 #include <libcockatrice/utility/zone_names.h>
 #include <string>
 #include <utility>
+#include <libcockatrice/protocol/user_display_name.h>
 
 GameEventHandler::GameEventHandler(AbstractGame *_game) : QObject(_game), game(_game)
 {
@@ -135,10 +136,9 @@ void GameEventHandler::processGameEventContainer(const GameEventContainer &cont,
             auto id = cont.forced_by_judge();
             PlayerLogic *judgep = game->getPlayerManager()->getPlayers().value(id, nullptr);
             if (judgep) {
-                emit setContextJudgeName(judgep->getPlayerInfo().getName());
+                emit setContextJudgeName(judgep->getPlayerInfo().getDisplayName());
             } else if (game->getPlayerManager()->getSpectators().contains(id)) {
-                emit setContextJudgeName(
-                    QString::fromStdString(game->getPlayerManager()->getSpectators().value(id).name()));
+                emit setContextJudgeName(userDisplayName(game->getPlayerManager()->getSpectators().value(id)));
             }
         }
 
@@ -380,7 +380,8 @@ void GameEventHandler::eventSpectatorLeave(const Event_Leave &event,
                                            int eventPlayerId,
                                            const GameEventContext & /*context*/)
 {
-    emit logSpectatorLeave(game->getPlayerManager()->getSpectatorName(eventPlayerId), getLeaveReason(event.reason()));
+    emit logSpectatorLeave(game->getPlayerManager()->getSpectatorDisplayName(eventPlayerId),
+                           getLeaveReason(event.reason()));
 
     emit spectatorLeft(eventPlayerId);
 
@@ -584,7 +585,7 @@ void GameEventHandler::eventJoin(const Event_Join &event, int /*eventPlayerId*/,
 
     if (playerInfo.spectator()) {
         playerManager->addSpectator(playerId, playerInfo);
-        emit logJoinSpectator(playerName);
+        emit logJoinSpectator(userDisplayName(playerInfo.user_info()));
         emit spectatorJoined(playerInfo);
     } else {
         PlayerLogic *newPlayer = game->getPlayerManager()->addPlayer(playerId, playerInfo.user_info());
@@ -671,20 +672,25 @@ void GameEventHandler::eventPlayerOrderChanged(const Event_PlayerOrderChanged &e
 
     // Track the seating by stable player id so the table layout and the turn
     // order dialog follow the shuffled order instead of id order.
+    // The server names players by login name; the log shows their display names.
     QList<int> seatOrder;
+    QStringList shownNames;
     const auto &players = game->getPlayerManager()->getPlayers();
     for (const QString &name : playerNames) {
+        QString shownName = name;
         for (auto it = players.constBegin(); it != players.constEnd(); ++it) {
             if (it.value() && it.value()->getPlayerInfo().getName() == name) {
                 seatOrder.append(it.key());
+                shownName = it.value()->getPlayerInfo().getDisplayName();
                 break;
             }
         }
+        shownNames.append(shownName);
     }
     if (!seatOrder.isEmpty()) {
         game->getGameState()->setSeatOrder(seatOrder);
     }
-    emit logTurnOrderChanged(playerNames, event.randomized());
+    emit logTurnOrderChanged(shownNames, event.randomized());
 }
 
 void GameEventHandler::eventGameHostChanged(const Event_GameHostChanged & /*event*/,

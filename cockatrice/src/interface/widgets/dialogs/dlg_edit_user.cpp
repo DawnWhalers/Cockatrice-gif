@@ -16,8 +16,18 @@
 class QVBoxLayout;
 class QWidget;
 
-DlgEditUser::DlgEditUser(QWidget *parent, QString email, QString country, QString realName) : QDialog(parent)
+DlgEditUser::DlgEditUser(QWidget *parent, QString email, QString country, QString realName, QString displayName)
+    : QDialog(parent)
 {
+    displayNameLabel = new QLabel(tr("Display name:"));
+    displayNameEdit = new QLineEdit();
+    displayNameEdit->setMaxLength(64);
+    displayNameEdit->setPlaceholderText(tr("Leave empty to show your user name"));
+    displayNameEdit->setToolTip(tr("The name other players see in games, chat and user lists. You still log in with "
+                                   "your user name."));
+    displayNameLabel->setBuddy(displayNameEdit);
+    displayNameEdit->setText(displayName);
+
     emailLabel = new QLabel(tr("Email:"));
     emailEdit = new QLineEdit();
     emailEdit->setMaxLength(MAX_NAME_LENGTH);
@@ -48,6 +58,8 @@ DlgEditUser::DlgEditUser(QWidget *parent, QString email, QString country, QStrin
     realnameEdit->setText(realName);
 
     QGridLayout *grid = new QGridLayout;
+    grid->addWidget(displayNameLabel, 4, 0);
+    grid->addWidget(displayNameEdit, 4, 1);
     grid->addWidget(emailLabel, 0, 0);
     grid->addWidget(emailEdit, 0, 1);
     grid->addWidget(countryLabel, 2, 0);

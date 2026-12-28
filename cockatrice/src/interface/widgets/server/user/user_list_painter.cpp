@@ -31,6 +31,7 @@
 #include <QtGlobal>
 #include <qnamespace.h>
 #include <qnumeric.h>
+#include <libcockatrice/protocol/user_display_name.h>
 
 static constexpr int RowHeight = 72;
 static constexpr int AvatarSize = 36;
@@ -433,7 +434,7 @@ void UserListPainter::paint(QPainter *painter,
     drawStatusRing(painter, avatarRect, online, style);
 
     const int textX = avatarRect.right() + TextSpacing;
-    drawUserName(painter, option, rect, cardRight, textX, userName, online, style);
+    drawUserName(painter, option, rect, cardRight, textX, userDisplayName(userInfo), online, style);
     drawCountryFlag(painter, rect, textX, userInfo);
 
     const QList<Badge> badges = buildBadges(userLevel, privLevel);

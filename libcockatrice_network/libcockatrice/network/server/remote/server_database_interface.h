@@ -934,7 +934,17 @@ public:
                               bool /* passwordNeedsHash */,
                               const QString & /* emailAddress */,
                               const QString & /* country */,
+                              const QString & /* displayName, empty for none */,
                               bool /* active = false */)
+    {
+        return false;
+    }
+    /**
+     * @brief Whether @p name is already shown by another account, as its display name or its
+     * login name. The account named @p ownUserName is left out, so people can keep their own
+     * login name, in any case, as their display name.
+     */
+    virtual bool displayNameIsTaken(const QString & /* name */, const QString & /* ownUserName */)
     {
         return false;
     }
@@ -1013,6 +1023,9 @@ public:
         QString email;
         bool hasCountry = false;
         QString country;
+        /** An empty displayName with hasDisplayName clears it, so the login name shows again. */
+        bool hasDisplayName = false;
+        QString displayName;
     };
     virtual bool updateUserAccount(const QString & /* userName */, const AccountUpdateRecord & /* update */)
     {

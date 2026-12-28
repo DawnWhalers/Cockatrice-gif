@@ -30,6 +30,7 @@
 #include <QSetIterator>
 #include <QSharedPointer>
 #include <QSqlError>
+#include <QSqlRecord>
 #include <QSqlQuery>
 #include <QStringList>
 #include <QUuid>
@@ -334,6 +335,7 @@ bool Servatrice_DatabaseInterface::registerUser(const QString &userName,
                                                 bool passwordNeedsHash,
                                                 const QString &emailAddress,
                                                 const QString &country,
+                                                const QString &displayName,
                                                 bool active)
 {
     if (!checkSql()) {
@@ -351,10 +353,10 @@ bool Servatrice_DatabaseInterface::registerUser(const QString &userName,
     QSqlQuery *query =
         prepareQuery("insert into {prefix}_users "
                      "(name, realname, password_sha512, email, country, registrationDate, active, token, "
-                     "admin, avatar_bmp, clientid, privlevel, privlevelStartDate, privlevelEndDate) "
+                     "admin, avatar_bmp, clientid, privlevel, privlevelStartDate, privlevelEndDate, displayname) "
                      "values "
                      "(:userName, :realName, :password_sha512, :email, :country, UTC_TIMESTAMP(), :active, "
-                     ":token, 0, '', '', 'NONE', UTC_TIMESTAMP(), UTC_TIMESTAMP())");
+                     ":token, 0, '', '', 'NONE', UTC_TIMESTAMP(), UTC_TIMESTAMP(), :displayName)");
     query->bindValue(":userName", userName);
     query->bindValue(":realName", realName);
     query->bindValue(":password_sha512", passwordSha512);
@@ -362,6 +364,8 @@ bool Servatrice_DatabaseInterface::registerUser(const QString &userName,
     query->bindValue(":country", country);
     query->bindValue(":active", active ? 1 : 0);
     query->bindValue(":token", token);
+    // NULL, not '', so accounts without a display name never collide on the unique key.
+    query->bindValue(":displayName", displayName.isEmpty() ? QVariant(QMetaType(QMetaType::QString)) : QVariant(displayName));
 
     if (!execSqlQuery(query)) {
         qCWarning(DatabaseInterfaceLog) << "Failed to insert user: " << query->lastError()
@@ -722,6 +726,27 @@ bool Servatrice_DatabaseInterface::activeUserExists(const QString &user)
         return query->next();
     }
     return false;
+}
+
+bool Servatrice_DatabaseInterface::displayNameIsTaken(const QString &name, const QString &ownUserName)
+{
+    if (server->getAuthenticationMethod() != Servatrice::AuthenticationSql || name.isEmpty()) {
+        return false;
+    }
+    if (!checkSql()) {
+        // Fail closed: without the database we can't tell, and a clash would let one player pose as another.
+        return true;
+    }
+
+    // The users table collation compares without case, so "andy" matches "Andy".
+    QSqlQuery *query = prepareQuery("select 1 from {prefix}_users where (displayname = :name or name = :name) "
+                                    "and name <> :own limit 1");
+    query->bindValue(":name", name);
+    query->bindValue(":own", ownUserName);
+    if (!execSqlQuery(query)) {
+        return true;
+    }
+    return query->next();
 }
 
 bool Servatrice_DatabaseInterface::userExists(const QString &user)
@@ -1517,6 +1542,15 @@ ServerInfo_User Servatrice_DatabaseInterface::evalUserQueryResult(const QSqlQuer
 
     result.set_user_level(userLevel);
 
+    // Read by column name: the queries that use this select different column lists.
+    const int displayNameColumn = query->record().indexOf("displayname");
+    if (displayNameColumn >= 0) {
+        const QString displayName = query->value(displayNameColumn).toString();
+        if (!displayName.isEmpty()) {
+            result.set_display_name(displayName.toStdString());
+        }
+    }
+
     const QString country = query->value(3).toString();
     if (!country.isEmpty()) {
         result.set_country(country.toStdString());
@@ -1607,7 +1641,7 @@ ServerInfo_User Servatrice_DatabaseInterface::getUserData(const QString &name, b
 
         QSqlQuery *query = prepareQuery("select id, name, admin, country, privlevel, leftPawnColorOverride, "
                                         "rightPawnColorOverride, realname, avatar_bmp, registrationDate, "
-                                        "email, clientid, card_art_params from {prefix}_users where "
+                                        "email, clientid, card_art_params, displayname from {prefix}_users where "
                                         "name = :name and active = 1");
         query->bindValue(":name", name);
         if (!execSqlQuery(query)) {
@@ -1710,7 +1744,7 @@ QMap<QString, ServerInfo_User> Servatrice_DatabaseInterface::getBuddyList(const 
         checkSql();
 
         QSqlQuery *query = prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
-                                        "a.leftPawnColorOverride, a.rightPawnColorOverride from {prefix}_users a "
+                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname from {prefix}_users a "
                                         "left join {prefix}_buddylist b on a.id = b.id_user2 left join {prefix}_users "
                                         "c on b.id_user1 = c.id where c.name = :name");
         query->bindValue(":name", name);
@@ -1734,7 +1768,7 @@ QMap<QString, ServerInfo_User> Servatrice_DatabaseInterface::getIgnoreList(const
         checkSql();
 
         QSqlQuery *query = prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
-                                        "a.leftPawnColorOverride, a.rightPawnColorOverride from {prefix}_users a "
+                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname from {prefix}_users a "
                                         "left join {prefix}_ignorelist b on a.id = b.id_user2 left join {prefix}_users "
                                         "c on b.id_user1 = c.id where c.name = :name");
         query->bindValue(":name", name);
@@ -2537,6 +2571,9 @@ bool Servatrice_DatabaseInterface::updateUserAccount(const QString &userName, co
     if (update.hasCountry) {
         queryList << "country=:country";
     }
+    if (update.hasDisplayName) {
+        queryList << "displayname=:displayName";
+    }
 
     const QString queryText = QString("update {prefix}_users set %1 where name=:userName").arg(queryList.join(", "));
     QSqlQuery *query = prepareQuery(queryText);
@@ -2548,6 +2585,10 @@ bool Servatrice_DatabaseInterface::updateUserAccount(const QString &userName, co
     }
     if (update.hasCountry) {
         query->bindValue(":country", update.country);
+    }
+    if (update.hasDisplayName) {
+        query->bindValue(":displayName", update.displayName.isEmpty() ? QVariant(QMetaType(QMetaType::QString))
+                                                                       : QVariant(update.displayName));
     }
     query->bindValue(":userName", userName);
 

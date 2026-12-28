@@ -11,6 +11,7 @@ set(servatrice_SOURCES
     src/main.cpp
     src/metrics_registry.cpp
     src/private_chat_paging.cpp
+    src/display_name_rules.cpp
     src/ratelimiter.cpp
     src/servatrice.cpp
     src/servatrice_connection_pool.cpp

@@ -51,6 +51,10 @@ public:
     {
         return realnameEdit->text();
     }
+    [[nodiscard]] QString getDisplayName() const
+    {
+        return displayNameEdit->text().simplified();
+    }
 
 public slots:
     void downloadThePublicServers();
@@ -73,9 +77,9 @@ private:
     HandlePublicServers *hps;
 
     QLabel *infoLabel, *hostLabel, *portLabel, *playernameLabel, *passwordLabel, *passwordConfirmationLabel,
-        *emailLabel, *emailConfirmationLabel, *countryLabel, *realnameLabel;
+        *emailLabel, *emailConfirmationLabel, *countryLabel, *realnameLabel, *displayNameLabel;
     QLineEdit *hostEdit, *portEdit, *playernameEdit, *passwordEdit, *passwordConfirmationEdit, *emailEdit,
-        *emailConfirmationEdit, *realnameEdit;
+        *emailConfirmationEdit, *realnameEdit, *displayNameEdit;
     QComboBox *countryEdit;
 
     QMap<QString, std::pair<QString, UserConnection_Information>> savedHostList;

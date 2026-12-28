@@ -536,6 +536,19 @@ cockatrice_add_test(
 )
 cockatrice_add_test(
   NAME
+  display_name_test
+  SOURCES
+  ${CMAKE_SOURCE_DIR}/servatrice/src/display_name_rules.cpp
+  display_name_test.cpp
+  LIBS
+  libcockatrice_protocol
+  INCLUDE_DIRS
+  ${CMAKE_SOURCE_DIR}/servatrice/src
+  LABELS
+  server
+)
+cockatrice_add_test(
+  NAME
   latency_tracker_test
   SOURCES
   ${VERSION_STRING_CPP}

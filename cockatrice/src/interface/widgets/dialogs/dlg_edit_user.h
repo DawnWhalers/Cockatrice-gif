@@ -23,7 +23,8 @@ public:
     explicit DlgEditUser(QWidget *parent = nullptr,
                          QString email = QString(),
                          QString country = QString(),
-                         QString realName = QString());
+                         QString realName = QString(),
+                         QString displayName = QString());
     [[nodiscard]] QString getEmail() const
     {
         return emailEdit->text();
@@ -36,12 +37,17 @@ public:
     {
         return realnameEdit->text();
     }
+    /** Trimmed; empty means "show my user name". */
+    [[nodiscard]] QString getDisplayName() const
+    {
+        return displayNameEdit->text().simplified();
+    }
 private slots:
     void actOk();
 
 private:
-    QLabel *emailLabel, *countryLabel, *realnameLabel;
-    QLineEdit *emailEdit, *realnameEdit;
+    QLabel *emailLabel, *countryLabel, *realnameLabel, *displayNameLabel;
+    QLineEdit *emailEdit, *realnameEdit, *displayNameEdit;
     QComboBox *countryEdit;
 };
 

@@ -39,4 +39,8 @@ message ServerInfo_User {
     optional string privlevel = 14;
     optional PawnColorsOverride pawn_colors = 15;
     optional CardArtParams card_art_params = 16;
+    // Name shown to other players in games, chat and user lists. The login name
+    // (field 1) stays the account's identity for commands, buddies and messages.
+    // Unset or empty means "show the login name". Older clients ignore it.
+    optional string display_name = 17;
 }

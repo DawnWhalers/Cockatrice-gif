@@ -285,7 +285,7 @@ void LibraryMenu::populateRevealLibraryMenuWithActivePlayers()
         if (other == player->getLogic()) {
             continue;
         }
-        QAction *a = mRevealLibrary->addAction(other->getPlayerInfo().getName());
+        QAction *a = mRevealLibrary->addAction(other->getPlayerInfo().getDisplayName());
         a->setData(other->getPlayerInfo().id);
         connect(a, &QAction::triggered, this, &LibraryMenu::onRevealLibraryTriggered);
     }
@@ -300,7 +300,7 @@ void LibraryMenu::populateLendLibraryMenuWithActivePlayers()
         if (other == player->getLogic()) {
             continue;
         }
-        QAction *a = mLendLibrary->addAction(other->getPlayerInfo().getName());
+        QAction *a = mLendLibrary->addAction(other->getPlayerInfo().getDisplayName());
         a->setData(other->getPlayerInfo().id);
         connect(a, &QAction::triggered, this, &LibraryMenu::onLendLibraryTriggered);
     }
@@ -321,7 +321,7 @@ void LibraryMenu::populateRevealTopCardMenuWithActivePlayers()
         if (other == player->getLogic()) {
             continue;
         }
-        QAction *a = mRevealTopCard->addAction(other->getPlayerInfo().getName());
+        QAction *a = mRevealTopCard->addAction(other->getPlayerInfo().getDisplayName());
         a->setData(other->getPlayerInfo().id);
         connect(a, &QAction::triggered, this, &LibraryMenu::onRevealTopCardTriggered);
     }

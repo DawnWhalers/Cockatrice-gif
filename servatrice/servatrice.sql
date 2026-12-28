@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `cockatrice_schema_version` (
   PRIMARY KEY  (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
 
-INSERT INTO cockatrice_schema_version VALUES(41);
+INSERT INTO cockatrice_schema_version VALUES(42);
 
 -- users and user data tables
 CREATE TABLE IF NOT EXISTS `cockatrice_users` (
@@ -50,8 +50,11 @@ CREATE TABLE IF NOT EXISTS `cockatrice_users` (
   `leftPawnColorOverride` varchar(255),
   `rightPawnColorOverride` varchar(255),
   `card_art_params` TEXT DEFAULT NULL,
+  -- Name shown to other players; NULL shows the login name. Unique without case.
+  `displayname` varchar(64) DEFAULT NULL,
   PRIMARY KEY  (`id`),
   UNIQUE KEY `name` (`name`),
+  UNIQUE KEY `displayname` (`displayname`),
   KEY `token` (`token`),
   KEY `email` (`email`),
   INDEX `idx_admin` (`admin`),

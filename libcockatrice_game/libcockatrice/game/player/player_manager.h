@@ -13,6 +13,7 @@
 #include <QObject>
 #include <QString>
 #include <libcockatrice/protocol/pb/serverinfo_playerproperties.pb.h>
+#include <libcockatrice/protocol/user_display_name.h>
 #include <libcockatrice/utility/game_role_info.h>
 #include <qtmetamacros.h>
 
@@ -97,6 +98,12 @@ public:
     [[nodiscard]] QString getSpectatorName(int spectatorId) const
     {
         return QString::fromStdString(spectators.value(spectatorId).name());
+    }
+
+    /** The spectator's display name, or their login name when they have none. */
+    [[nodiscard]] QString getSpectatorDisplayName(int spectatorId) const
+    {
+        return userDisplayName(spectators.value(spectatorId));
     }
 
     void addSpectator(int spectatorId, const ServerInfo_PlayerProperties &prop)

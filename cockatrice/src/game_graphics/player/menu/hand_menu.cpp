@@ -201,7 +201,7 @@ void HandMenu::populateRevealHandMenuWithActivePlayers()
         if (other == player->getLogic()) {
             continue;
         }
-        QAction *a = mRevealHand->addAction(other->getPlayerInfo().getName());
+        QAction *a = mRevealHand->addAction(other->getPlayerInfo().getDisplayName());
         a->setData(other->getPlayerInfo().id);
         connect(a, &QAction::triggered, this, &HandMenu::onRevealHandTriggered);
     }
@@ -220,7 +220,7 @@ void HandMenu::populateRevealRandomHandCardMenuWithActivePlayers()
         if (other == player->getLogic()) {
             continue;
         }
-        QAction *a = mRevealRandomHandCard->addAction(other->getPlayerInfo().getName());
+        QAction *a = mRevealRandomHandCard->addAction(other->getPlayerInfo().getDisplayName());
         a->setData(other->getPlayerInfo().id);
         connect(a, &QAction::triggered, this, &HandMenu::onRevealRandomHandCardTriggered);
     }
@@ -260,7 +260,7 @@ void HandMenu::populateRevealRandomHandCardsMenuWithActivePlayers()
         if (other == player->getLogic()) {
             continue;
         }
-        auto *action = mRevealRandomHandCards->addAction(other->getPlayerInfo().getName());
+        auto *action = mRevealRandomHandCards->addAction(other->getPlayerInfo().getDisplayName());
         action->setData(other->getPlayerInfo().id);
         action->setEnabled(hasCards);
         connect(action, &QAction::triggered, this, &HandMenu::onRevealRandomHandCardsTriggered);

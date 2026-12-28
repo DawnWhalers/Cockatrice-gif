@@ -147,6 +147,8 @@ message Command_Register {
     optional string real_name = 6;
     optional string clientid = 7;
     optional string hashed_password = 8;
+    // Optional name to show other players instead of user_name
+    optional string display_name = 9;
 }
 
 // User wants to activate an account
@@ -169,6 +171,8 @@ message Command_AccountEdit {
     optional string email = 2;
     // gender = 3; // obsolete
     optional string country = 4;
+    // New display name; an empty string clears it so the login name shows again
+    optional string display_name = 5;
     optional string password_check = 100; // password is required to change sensitive information
 }
 

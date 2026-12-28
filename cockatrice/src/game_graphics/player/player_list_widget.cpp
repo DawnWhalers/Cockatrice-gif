@@ -22,6 +22,7 @@
 #include <QVariant>
 #include <libcockatrice/protocol/pb/serverinfo_playerproperties.pb.h>
 #include <qnamespace.h>
+#include <libcockatrice/protocol/user_display_name.h>
 
 class QModelIndex;
 class QObject;
@@ -161,7 +162,10 @@ void PlayerListWidget::updatePlayerProperties(const ServerInfo_PlayerProperties 
         player->setIcon(3, UserLevelPixmapGenerator::generateIcon(
                                12, UserLevelFlags(prop.user_info().user_level()), prop.user_info().pawn_colors(), false,
                                QString::fromStdString(prop.user_info().privlevel())));
-        player->setText(4, QString::fromStdString(prop.user_info().name()));
+        player->setText(4, userDisplayName(prop.user_info()));
+        if (userHasDisplayName(prop.user_info())) {
+            player->setToolTip(4, tr("User name: %1").arg(QString::fromStdString(prop.user_info().name())));
+        }
         const QString country = QString::fromStdString(prop.user_info().country());
         if (!country.isEmpty()) {
             player->setIcon(4, QIcon(CountryPixmapGenerator::generatePixmap(12, country)));

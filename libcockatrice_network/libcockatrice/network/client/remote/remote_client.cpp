@@ -294,6 +294,9 @@ void RemoteClient::processServerIdentificationEvent(const Event_ServerIdentifica
         cmdRegister.set_email(email.toStdString());
         cmdRegister.set_country(country.toStdString());
         cmdRegister.set_real_name(realName.toStdString());
+        if (!registerDisplayName.isEmpty()) {
+            cmdRegister.set_display_name(registerDisplayName.toStdString());
+        }
         cmdRegister.set_clientid(getSrvClientID(lastHostname).toStdString());
         PendingCommand *pend = prepareSessionCommand(cmdRegister);
         connect(pend, &PendingCommand::finished, this, &RemoteClient::registerResponse);
@@ -781,7 +784,8 @@ void RemoteClient::doRegisterToServer(const QString &hostname,
                                       const QString &_password,
                                       const QString &_email,
                                       const QString &_country,
-                                      const QString &_realname)
+                                      const QString &_realname,
+                                      const QString &_displayName)
 {
     doDisconnectFromServer();
 
@@ -790,6 +794,7 @@ void RemoteClient::doRegisterToServer(const QString &hostname,
     email = _email;
     country = _country;
     realName = _realname;
+    registerDisplayName = _displayName.simplified();
     lastHostname = hostname;
     lastPort = port;
     hashedPassword.clear();
@@ -894,9 +899,10 @@ void RemoteClient::registerToServer(const QString &hostname,
                                     const QString &_password,
                                     const QString &_email,
                                     const QString &_country,
-                                    const QString &_realname)
+                                    const QString &_realname,
+                                    const QString &_displayName)
 {
-    emit sigRegisterToServer(hostname, port, _userName, _password, _email, _country, _realname);
+    emit sigRegisterToServer(hostname, port, _userName, _password, _email, _country, _realname, _displayName);
 }
 
 void RemoteClient::activateToServer(const QString &_token)
