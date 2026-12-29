@@ -81,9 +81,12 @@ echo "Database schema version $version"
 
 # WebSocket listener for browser and phone clients (port 4748). Off unless
 # WEBSOCKET_ENABLED=true is set on the Railway service.
+# Servatrice takes the WebSocket port from $PORT when it is set, and Railway sets
+# $PORT itself, so pin it to the WebSocket port here.
 if [ "${WEBSOCKET_ENABLED:-false}" = "true" ]; then
   WEBSOCKET_POOLS=1
   MAX_USERS_WEBSOCKET=25
+  export PORT=4748
 else
   WEBSOCKET_POOLS=0
   MAX_USERS_WEBSOCKET=0
