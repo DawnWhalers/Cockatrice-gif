@@ -11,6 +11,14 @@
 #   BOT_NAME, BOT_PASSWORD                   bot account that skips flood limits (optional;
 #                                            its password follows BOT_PASSWORD on each start)
 #   REGISTRATION_ENABLED                     true/false (default true)
+#   AI_AGENT_ACCOUNTS                        accounts run by an AI agent, as login names separated by
+#                                            commas, each with an optional "=operator", for example
+#                                            "ClaudeBot=Andy,HelperBot=Andy". The server shows "[AI] " in
+#                                            front of their display names and players can't remove it.
+#                                            Applied on every start: listed accounts are marked, all others
+#                                            unmarked. Unset: the bot account (BOT_NAME) is marked, run by
+#                                            AI_OPERATOR if that is set. "none" marks no one.
+#   AI_OPERATOR                              who runs the bot account, for the default above (optional)
 set -eu
 
 : "${DB_HOST:?DB_HOST is not set}"
@@ -21,6 +29,12 @@ SERVER_NAME="${SERVER_NAME:-Commander night}"
 BOT_NAME="${BOT_NAME:-}"
 BOT_PASSWORD="${BOT_PASSWORD:-}"
 REGISTRATION_ENABLED="${REGISTRATION_ENABLED:-true}"
+if [ -z "${AI_AGENT_ACCOUNTS+set}" ]; then
+  AI_AGENT_ACCOUNTS="$BOT_NAME"
+  if [ -n "$BOT_NAME" ] && [ -n "${AI_OPERATOR:-}" ]; then
+    AI_AGENT_ACCOUNTS="$BOT_NAME=$AI_OPERATOR"
+  fi
+fi
 
 export MYSQL_PWD="$DB_PASSWORD"
 db() { mariadb -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" "$@"; }
@@ -157,6 +171,9 @@ VALUES (0, '$BOT_SQL_NAME', 'Claude', '$BOT_HASH', '', 'us', '', NOW(), 1, '', '
 ON DUPLICATE KEY UPDATE password_sha512 = VALUES(password_sha512);
 SQL
 fi
+
+# Mark the AI agent accounts, and only those (see ai_agents.py).
+AI_AGENT_ACCOUNTS="$AI_AGENT_ACCOUNTS" python3 /opt/servatrice/ai_agents.py | db -N
 
 unset MYSQL_PWD
 exec servatrice --config /data/servatrice.ini --log-to-console

@@ -56,6 +56,7 @@ COPY --from=build /usr/local /usr/local
 COPY servatrice/servatrice.sql /opt/servatrice/servatrice.sql
 COPY servatrice/migrations /opt/servatrice/migrations
 COPY railway/entrypoint.sh /opt/servatrice/entrypoint.sh
+COPY railway/ai_agents.py /opt/servatrice/ai_agents.py
 RUN chmod 755 /opt/servatrice/entrypoint.sh
 
 WORKDIR /home/servatrice

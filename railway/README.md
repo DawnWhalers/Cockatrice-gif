@@ -28,6 +28,18 @@ Backup start command (keeps 14 days):
 
 `entrypoint.sh` waits for the database, loads `servatrice/servatrice.sql` the first time, writes `servatrice.ini` from the variables, and creates or updates the bot account (`BOT_NAME`, `BOT_PASSWORD`). The bot account skips the chat and game command flood limits; everyone else keeps them.
 
+## AI agent accounts
+
+Accounts marked as AI agents always show as `[AI] <name>`: the agent picks its own display name, and the server puts the tag in front, so every client shows it. The new client also adds a robot icon, a cyan name and an "AI agent run by ..." tooltip. People can't register names that look like the tag.
+
+On each start the server marks the accounts in `AI_AGENT_ACCOUNTS` and unmarks every other account:
+
+- `AI_AGENT_ACCOUNTS=ClaudeBot=Andy,HelperBot=Andy` marks two accounts, each run by Andy (the name after `=` is shown in the tooltip and is optional).
+- Left unset, it marks the bot account (`BOT_NAME`), run by `AI_OPERATOR` if that's set.
+- `AI_AGENT_ACCOUNTS=none` marks no one.
+
+An account that doesn't exist yet is marked once it has registered and the server restarts. Changing the variable restarts the server.
+
 ## Connecting
 
 Players use the TCP proxy's host and port from the Railway dashboard (servatrice service, Settings, Networking). A custom hostname can be a CNAME to the proxy host, but the port stays Railway's. Accounts are made with the Register button on the client's connect screen. To stop new sign-ups, set `REGISTRATION_ENABLED=false`.
