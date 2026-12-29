@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `cockatrice_schema_version` (
   PRIMARY KEY  (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
 
-INSERT INTO cockatrice_schema_version VALUES(42);
+INSERT INTO cockatrice_schema_version VALUES(43);
 
 -- users and user data tables
 CREATE TABLE IF NOT EXISTS `cockatrice_users` (
@@ -52,6 +52,10 @@ CREATE TABLE IF NOT EXISTS `cockatrice_users` (
   `card_art_params` TEXT DEFAULT NULL,
   -- Name shown to other players; NULL shows the login name. Unique without case.
   `displayname` varchar(64) DEFAULT NULL,
+  -- Set only by the server's admin: 1 marks an account run by an AI agent. Its display name
+  -- then shows as "[AI] " plus the name it picked. ai_operator is who runs it.
+  `ai_agent` tinyint(1) NOT NULL DEFAULT 0,
+  `ai_operator` varchar(64) DEFAULT NULL,
   PRIMARY KEY  (`id`),
   UNIQUE KEY `name` (`name`),
   UNIQUE KEY `displayname` (`displayname`),

@@ -585,6 +585,7 @@ int main(int argc, char *argv[])
     PingPixmapGenerator::clear();
     CountryPixmapGenerator::clear();
     UserLevelPixmapGenerator::clear();
+    AiAgentPixmapGenerator::clear();
     ManaSymbolPixmapGenerator::clear();
 
     // Released last: crashes anywhere in the teardown above (a common place for Qt apps to

@@ -22,6 +22,8 @@
 
 #include "deck_tag_serialization.h"
 #include "display_name_rules.h"
+#include "avatar_rules.h"
+#include "libcockatrice/protocol/ai_agent_tag.h"
 #include "email_parser.h"
 #include "forwarded_address.h"
 #include "libcockatrice/protocol/pb/admin_commands.pb.h"
@@ -2815,6 +2817,16 @@ Response::ResponseCode AbstractServerSocketInterface::cmdRegisterAccount(const C
         return Response::RespUsernameInvalid;
     }
 
+    // Players who see login names (older clients, or no display name set) shouldn't see a fake "[AI]" tag.
+    if (DisplayNameRules::looksLikeAiTag(userName)) {
+        if (servatrice->getEnableRegistrationAudit()) {
+            databaseInterface->addAuditRecord(userName.simplified(), this->getAddress(), clientId.simplified(),
+                                              "REGISTER_ACCOUNT", "Username looks like the AI tag", false);
+        }
+
+        return Response::RespUsernameInvalid;
+    }
+
     if (databaseInterface->userExists(userName)) {
         if (servatrice->getEnableRegistrationAudit()) {
             databaseInterface->addAuditRecord(userName.simplified(), this->getAddress(), clientId.simplified(),
@@ -3086,6 +3098,10 @@ Response::ResponseCode AbstractServerSocketInterface::cmdAccountEdit(const Comma
     Server_DatabaseInterface::AccountUpdateRecord update;
     if (cmd.has_display_name()) {
         QString displayName = QString::fromStdString(cmd.display_name());
+        if (userInfo->is_ai_agent()) {
+            // An agent may send back the name it was shown; keep only the part it picked.
+            displayName = AiAgentTag::withoutTag(displayName.trimmed());
+        }
         QString reason;
         const Response::ResponseCode displayNameCheck = checkDisplayName(displayName, userName, reason);
         if (displayNameCheck != Response::RespOk) {
@@ -3128,7 +3144,10 @@ Response::ResponseCode AbstractServerSocketInterface::cmdAccountEdit(const Comma
     if (update.hasDisplayName) {
         // Games and rooms joined from now on show the new name; the client asks to log in again
         // so the rooms and games already open catch up too.
-        if (update.displayName.isEmpty()) {
+        if (userInfo->is_ai_agent()) {
+            // The tag stays in front whatever the agent picks; with no name picked, its login name shows.
+            userInfo->set_display_name(AiAgentTag::taggedName(update.displayName, userName).toStdString());
+        } else if (update.displayName.isEmpty()) {
             userInfo->clear_display_name();
         } else {
             userInfo->set_display_name(update.displayName.toStdString());
@@ -3145,8 +3164,14 @@ Response::ResponseCode AbstractServerSocketInterface::cmdAccountImage(const Comm
         return Response::RespFunctionNotAllowed;
     }
 
-    size_t length = qMin(cmd.image().length(), (size_t)MAX_FILE_LENGTH);
+    if (cmd.image().length() > (size_t)MAX_FILE_LENGTH) {
+        return Response::RespContextError;
+    }
+    size_t length = cmd.image().length();
     QByteArray image(cmd.image().c_str(), length);
+    if (!AvatarRules::isAcceptedImage(image)) {
+        return Response::RespContextError;
+    }
     int id = userInfo->id();
 
     if (!databaseInterface->setUserAvatar(id, image)) {

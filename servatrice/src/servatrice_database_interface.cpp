@@ -34,6 +34,7 @@
 #include <QSqlQuery>
 #include <QStringList>
 #include <QUuid>
+#include <libcockatrice/protocol/ai_agent_tag.h>
 #include <QVariant>
 #include <QVariantList>
 #include <QtGlobal>
@@ -1543,12 +1544,28 @@ ServerInfo_User Servatrice_DatabaseInterface::evalUserQueryResult(const QSqlQuer
     result.set_user_level(userLevel);
 
     // Read by column name: the queries that use this select different column lists.
-    const int displayNameColumn = query->record().indexOf("displayname");
+    const QSqlRecord record = query->record();
+    QString displayName;
+    const int displayNameColumn = record.indexOf("displayname");
     if (displayNameColumn >= 0) {
-        const QString displayName = query->value(displayNameColumn).toString();
-        if (!displayName.isEmpty()) {
-            result.set_display_name(displayName.toStdString());
+        displayName = query->value(displayNameColumn).toString();
+    }
+    const int aiAgentColumn = record.indexOf("ai_agent");
+    if (aiAgentColumn >= 0 && query->value(aiAgentColumn).toInt() != 0) {
+        // The admin marked this account as an AI agent: the tag goes in front of whatever
+        // name it picked (or its login name), so every client shows it and the agent can't drop it.
+        result.set_is_ai_agent(true);
+        displayName = AiAgentTag::taggedName(displayName, QString::fromStdString(result.name()));
+        const int operatorColumn = record.indexOf("ai_operator");
+        if (operatorColumn >= 0) {
+            const QString aiOperator = query->value(operatorColumn).toString().trimmed();
+            if (!aiOperator.isEmpty()) {
+                result.set_ai_operator(aiOperator.toStdString());
+            }
         }
+    }
+    if (!displayName.isEmpty()) {
+        result.set_display_name(displayName.toStdString());
     }
 
     const QString country = query->value(3).toString();
@@ -1641,7 +1658,7 @@ ServerInfo_User Servatrice_DatabaseInterface::getUserData(const QString &name, b
 
         QSqlQuery *query = prepareQuery("select id, name, admin, country, privlevel, leftPawnColorOverride, "
                                         "rightPawnColorOverride, realname, avatar_bmp, registrationDate, "
-                                        "email, clientid, card_art_params, displayname from {prefix}_users where "
+                                        "email, clientid, card_art_params, displayname, ai_agent, ai_operator from {prefix}_users where "
                                         "name = :name and active = 1");
         query->bindValue(":name", name);
         if (!execSqlQuery(query)) {
@@ -1744,7 +1761,8 @@ QMap<QString, ServerInfo_User> Servatrice_DatabaseInterface::getBuddyList(const 
         checkSql();
 
         QSqlQuery *query = prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
-                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname from {prefix}_users a "
+                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname, a.ai_agent, a.ai_operator "
+                                        "from {prefix}_users a "
                                         "left join {prefix}_buddylist b on a.id = b.id_user2 left join {prefix}_users "
                                         "c on b.id_user1 = c.id where c.name = :name");
         query->bindValue(":name", name);
@@ -1768,7 +1786,8 @@ QMap<QString, ServerInfo_User> Servatrice_DatabaseInterface::getIgnoreList(const
         checkSql();
 
         QSqlQuery *query = prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
-                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname from {prefix}_users a "
+                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname, a.ai_agent, a.ai_operator "
+                                        "from {prefix}_users a "
                                         "left join {prefix}_ignorelist b on a.id = b.id_user2 left join {prefix}_users "
                                         "c on b.id_user1 = c.id where c.name = :name");
         query->bindValue(":name", name);

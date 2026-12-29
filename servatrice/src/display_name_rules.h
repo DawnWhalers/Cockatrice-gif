@@ -31,6 +31,16 @@ QString normalize(const QString &raw);
  * one sentence the client can show as is.
  */
 bool isValid(const QString &displayName, const Limits &limits, QString &error);
+
+/**
+ * Whether a name could pass for the "[AI] " tag the server adds to AI agents, such as
+ * "(AI) Bob", "(Al) Bob" with a lower-case L, "A.I. Bob", "AI_Bob", "AI Bob" in capitals
+ * or "Bob (ai)". Folds width, accents, case and look-alike letters (Cyrillic and Greek A
+ * and I; l, 1, | and ! for I) first. Plain names that only start with the letters, like
+ * "Aiden", "Ai Tanaka" or "Al Bundy", pass. isValid() refuses these for every account,
+ * so humans can't fake the tag and agents can't add a second one.
+ */
+bool looksLikeAiTag(const QString &name);
 } // namespace DisplayNameRules
 
 #endif // DISPLAY_NAME_RULES_H

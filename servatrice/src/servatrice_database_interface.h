@@ -23,7 +23,7 @@
 
 class QSqlQuery;
 
-#define DATABASE_SCHEMA_VERSION 42
+#define DATABASE_SCHEMA_VERSION 43
 
 class Servatrice;
 

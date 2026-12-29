@@ -43,4 +43,10 @@ message ServerInfo_User {
     // (field 1) stays the account's identity for commands, buddies and messages.
     // Unset or empty means "show the login name". Older clients ignore it.
     optional string display_name = 17;
+    // Set only by the server, for accounts the server's admin marks as AI agents.
+    // Their display_name then always starts with "[AI] ", whatever name the agent picks,
+    // so older clients show the tag too. Players can't set or clear this.
+    optional bool is_ai_agent = 18;
+    // Who runs the agent, as the admin wrote it (for a tooltip like "AI agent run by Andy").
+    optional string ai_operator = 19;
 }

@@ -1,6 +1,7 @@
 #include "player_target.h"
 
 #include "../../client/settings/cache_settings.h"
+#include "../../interface/ai_agent_marks.h"
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_manager.h"
 #include "../board/abstract_counter.h"
@@ -15,6 +16,7 @@
 #include <QFlag>
 #include <QFlags>
 #include <QFont>
+#include <QFontMetrics>
 #include <QObject>
 #include <QPainter>
 #include <QPainterPath>
@@ -142,6 +144,9 @@ PlayerTarget::PlayerTarget(PlayerLogic *_owner, QGraphicsItem *parentItem)
     if (!fullPixmap.loadFromData((const uchar *)bmp.data(), static_cast<uint>(bmp.size()))) {
         fullPixmap = QPixmap();
     }
+    if (AiAgentMarks::isAiAgent(_owner->getPlayerInfo().userInfo)) {
+        setToolTip(AiAgentMarks::tooltip(_owner->getPlayerInfo().userInfo));
+    }
 }
 
 PlayerTarget::~PlayerTarget()
@@ -177,7 +182,8 @@ void PlayerTarget::paint(QPainter *painter, const QStyleOptionGraphicsItem * /*o
                              QString::number(fullPixmap.cacheKey()) + "_" +
                              QString::fromStdString(info.privlevel()).toLower() + "_" +
                              QString::fromStdString(info.pawn_colors().left_side()) + "_" +
-                             QString::fromStdString(info.pawn_colors().right_side());
+                             QString::fromStdString(info.pawn_colors().right_side()) + "_" +
+                             QString::number(AiAgentMarks::isAiAgent(info));
     if (!QPixmapCache::find(cacheKey, &cachedPixmap)) {
         cachedPixmap = QPixmap(translatedSize.width(), translatedSize.height());
 
@@ -194,9 +200,12 @@ void PlayerTarget::paint(QPainter *painter, const QStyleOptionGraphicsItem * /*o
 
         if (fullPixmap.isNull()) {
             int sideLength = translatedSize.height();
-            QPixmap tempPixmap = UserLevelPixmapGenerator::generatePixmap(sideLength, UserLevelFlags(info.user_level()),
-                                                                          info.pawn_colors(), false,
-                                                                          QString::fromStdString(info.privlevel()));
+            QPixmap tempPixmap =
+                AiAgentMarks::isAiAgent(info)
+                    ? AiAgentPixmapGenerator::generatePixmap(sideLength)
+                    : UserLevelPixmapGenerator::generatePixmap(sideLength, UserLevelFlags(info.user_level()),
+                                                               info.pawn_colors(), false,
+                                                               QString::fromStdString(info.privlevel()));
             int x = (translatedSize.width() - sideLength) / 2;
             int y = 0;
             tempPainter.drawPixmap(x, y, tempPixmap);
@@ -205,6 +214,13 @@ void PlayerTarget::paint(QPainter *painter, const QStyleOptionGraphicsItem * /*o
             int x = (translatedSize.width() - tempPixmap.width()) / 2;
             int y = (translatedSize.height() - tempPixmap.height()) / 2;
             tempPainter.drawPixmap(x, y, tempPixmap);
+        }
+
+        if (!fullPixmap.isNull() && AiAgentMarks::isAiAgent(info)) {
+            // An agent's own picture keeps a small robot in the corner, so a photo can't hide that it's an agent.
+            const int badgeSize = qMax(12, translatedSize.height() / 3);
+            tempPainter.drawPixmap(QRect(4, 4, badgeSize, badgeSize),
+                                   AiAgentPixmapGenerator::generatePixmap(badgeSize));
         }
 
         QPixmapCache::insert(cacheKey, cachedPixmap);
@@ -224,14 +240,22 @@ void PlayerTarget::paint(QPainter *painter, const QStyleOptionGraphicsItem * /*o
     resetPainterTransform(painter);
 
     QString name = userDisplayName(info);
-    if (name.size() > 13) {
-        name = name.mid(0, 10) + "...";
-    }
-
     QFont font = themeManager->appFont(AppFont::CardText);
     font.setPixelSize(qMax(qRound(translatedNameRect.height() / 1.5), 9));
     painter->setFont(font);
-    painter->setPen(Qt::white);
+    if (AiAgentMarks::isAiAgent(info)) {
+        // Shorten only the part the agent picked, so the "[AI]" tag always stays on the plate.
+        const QFontMetrics metrics(font);
+        const QString tag = AiAgentTag::tag();
+        const int room = qRound(translatedNameRect.width()) - metrics.horizontalAdvance("  " + tag) - 2;
+        name = tag + metrics.elidedText(AiAgentTag::withoutTag(name), Qt::ElideRight, qMax(0, room));
+        painter->setPen(QColor(165, 243, 252)); // light cyan, readable on the dark plate
+    } else {
+        if (name.size() > 13) {
+            name = name.mid(0, 10) + "...";
+        }
+        painter->setPen(Qt::white);
+    }
     painter->drawText(translatedNameRect, Qt::AlignVCenter | Qt::AlignLeft, "  " + name);
     painter->restore();
 

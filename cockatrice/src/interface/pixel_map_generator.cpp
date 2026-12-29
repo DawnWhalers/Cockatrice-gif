@@ -436,6 +436,38 @@ QIcon UserLevelPixmapGenerator::generateIconWithColorOverride(int height,
 
 QMap<QString, QIcon> UserLevelPixmapGenerator::iconCache;
 
+QIcon AiAgentPixmapGenerator::generateIcon(int minHeight)
+{
+    if (iconCache.contains(minHeight)) {
+        return iconCache.value(minHeight);
+    }
+
+    QSvgRenderer svgRenderer(QStringLiteral("theme:usericons/ai_agent.svg"));
+    if (!svgRenderer.isValid()) {
+        qCWarning(PixelMapGeneratorLog) << "Unable to load the AI agent icon";
+        return {};
+    }
+
+    const QSize pixmapSize = capRenderSize(svgRenderer.defaultSize().expandedTo(QSize(minHeight, minHeight)),
+                                           QSize(minHeight, minHeight));
+    QPixmap pix(pixmapSize);
+    pix.fill(Qt::transparent);
+    QPainter pixPainter(&pix);
+    svgRenderer.render(&pixPainter);
+    pixPainter.end();
+
+    const QIcon icon(pix);
+    iconCache.insert(minHeight, icon);
+    return icon;
+}
+
+QPixmap AiAgentPixmapGenerator::generatePixmap(int height)
+{
+    return generateIcon(height).pixmap(height, height);
+}
+
+QMap<int, QIcon> AiAgentPixmapGenerator::iconCache;
+
 QPixmap DropdownIconPixmapGenerator::generatePixmap(int height, bool expanded)
 {
     const QString key = QString::number(expanded) + ":" + QString::number(height);
@@ -521,6 +553,7 @@ void clearPixmapGeneratorCaches()
     PingPixmapGenerator::clear();
     CountryPixmapGenerator::clear();
     UserLevelPixmapGenerator::clear();
+    AiAgentPixmapGenerator::clear();
     DropdownIconPixmapGenerator::clear();
     ManaSymbolPixmapGenerator::clear();
 }

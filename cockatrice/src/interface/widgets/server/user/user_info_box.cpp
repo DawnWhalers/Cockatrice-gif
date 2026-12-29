@@ -1,5 +1,6 @@
 #include "user_info_box.h"
 
+#include "../../interface/ai_agent_marks.h"
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_manager.h"
 #include "../../interface/widgets/dialogs/dlg_edit_avatar.h"
@@ -148,7 +149,12 @@ void UserInfoBox::updateInfo(const ServerInfo_User &user)
         countryLabel3.setText("");
     }
 
-    userLevelIcon.setPixmap(UserLevelPixmapGenerator::generatePixmap(15, userLevel, pawnColors, false, privLevel));
+    const bool aiAgent = AiAgentMarks::isAiAgent(user);
+    userLevelIcon.setPixmap(aiAgent ? AiAgentPixmapGenerator::generatePixmap(15)
+                                    : UserLevelPixmapGenerator::generatePixmap(15, userLevel, pawnColors, false, privLevel));
+    userLevelIcon.setToolTip(aiAgent ? AiAgentMarks::tooltip(user) : QString());
+    nameLabel.setToolTip(aiAgent ? AiAgentMarks::tooltip(user) : QString());
+    nameLabel.setStyleSheet(aiAgent ? QString("color: %1;").arg(AiAgentMarks::nameColor().name()) : QString());
     QString userLevelText;
     if (userLevel.testFlag(ServerInfo_User::IsAdmin)) {
         userLevelText = tr("Administrator");
@@ -168,6 +174,11 @@ void UserInfoBox::updateInfo(const ServerInfo_User &user)
 
     if (user.has_privlevel() && user.privlevel() != "NONE") {
         userLevelText += " | " + QString("%1").arg(user.privlevel().c_str());
+    }
+
+    if (aiAgent) {
+        // Lead with what matters most: this account is run by an AI agent.
+        userLevelText = AiAgentMarks::tooltip(user) + " | " + userLevelText;
     }
 
     userLevelLabel2.setText(userLevelText);
@@ -250,6 +261,10 @@ void UserInfoBox::actEditInternal(const Response &r)
     QString country = QString::fromStdString(user.country());
     QString realName = QString::fromStdString(user.real_name());
     QString displayName = QString::fromStdString(user.display_name());
+    if (AiAgentMarks::isAiAgent(user)) {
+        // The server adds the "[AI] " tag itself, so only the part the agent picked is editable.
+        displayName = AiAgentTag::withoutTag(displayName);
+    }
 
     DlgEditUser dlg(this, email, country, realName, displayName);
     if (!dlg.exec()) {

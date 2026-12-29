@@ -1,6 +1,8 @@
+#include "avatar_rules.h"
 #include "display_name_rules.h"
 
 #include <gtest/gtest.h>
+#include <libcockatrice/protocol/ai_agent_tag.h>
 #include <libcockatrice/protocol/pb/serverinfo_user.pb.h>
 #include <libcockatrice/protocol/user_display_name.h>
 
@@ -115,5 +117,83 @@ TEST(UserDisplayNameTest, OldMessagesWithoutTheFieldStillParse)
     ASSERT_TRUE(parsed.ParseFromString(wire));
     EXPECT_FALSE(parsed.has_display_name());
     EXPECT_EQ(userDisplayName(parsed), QString("olduser"));
+}
+TEST(AiTagLookAlikeTest, RejectsTheTagAndItsLookAlikes)
+{
+    for (const QString &name : {QString("[AI] Bob"), QString("[ai]Bob"), QString("Bob [AI]"), QString("(AI) Bob"),
+                                QString("{ A I } Bob"), QString("<A.I.> Bob"), QString("[A-I] Bob"), QString("AI"),
+                                QString("A.I."), QString("a-i"), QString("AI_Bob"), QString("AI-Bob"),
+                                QString("AI: Bob"), QString("A.I. Bob"), QString("AI Bob"), QString("[Al] Bob"),
+                                QString("[A1] Bob"), QString("[A|] Bob"),
+                                // Cyrillic A and Ukrainian I, full-width brackets
+                                QString::fromUtf8("[\u0410\u0406] Bob"), QString::fromUtf8("\uFF3BAI\uFF3D Bob")}) {
+        EXPECT_TRUE(DisplayNameRules::looksLikeAiTag(name)) << name.toStdString();
+        EXPECT_FALSE(valid(name)) << name.toStdString();
+    }
+}
+
+TEST(AiTagLookAlikeTest, KeepsOrdinaryNames)
+{
+    for (const QString &name : {QString("Ai"), QString("Al"), QString("Ai Tanaka"), QString("Al Bundy"),
+                                QString("Alice"), QString("Aiden"), QString("Ali"), QString("Alan Turing"),
+                                QString("Daisy"), QString("Kai"), QString("Mr. Spike (Rakdos)"),
+                                QString("Plain Jane"), QString("Claude")}) {
+        EXPECT_FALSE(DisplayNameRules::looksLikeAiTag(name)) << name.toStdString();
+    }
+}
+
+TEST(AiTagLookAlikeTest, ErrorExplainsTheTag)
+{
+    QString error;
+    EXPECT_FALSE(DisplayNameRules::isValid("AI Bob", {}, error));
+    EXPECT_EQ(error, QString("Names can't look like the [AI] tag. The server adds that tag to AI agents itself."));
+}
+
+TEST(AiAgentTagTest, AddsTheTagInFrontOfTheChosenName)
+{
+    EXPECT_EQ(AiAgentTag::taggedName("Claudette", "ClaudeBot"), QString("[AI] Claudette"));
+    // With no name picked, the login name shows behind the tag.
+    EXPECT_EQ(AiAgentTag::taggedName("", "ClaudeBot"), QString("[AI] ClaudeBot"));
+    EXPECT_EQ(AiAgentTag::withoutTag("[AI] Claudette"), QString("Claudette"));
+    EXPECT_EQ(AiAgentTag::withoutTag("Claudette"), QString("Claudette"));
+}
+
+TEST(AiAgentTagTest, TagIsCountedOutsideTheNameLimit)
+{
+    // A 24-character chosen name is fine; the shown name is longer because of the tag.
+    const QString chosen = QString(24, QChar('x'));
+    EXPECT_TRUE(valid(chosen));
+    EXPECT_EQ(AiAgentTag::taggedName(chosen, "ClaudeBot").size(), 29);
+}
+
+TEST(AiAgentTagTest, FlagSurvivesTheWireAndOldMessagesLackIt)
+{
+    ServerInfo_User agent;
+    agent.set_name("ClaudeBot");
+    agent.set_display_name("[AI] Claudette");
+    agent.set_is_ai_agent(true);
+    agent.set_ai_operator("Andy");
+    std::string wire;
+    ASSERT_TRUE(agent.SerializeToString(&wire));
+    ServerInfo_User parsed;
+    ASSERT_TRUE(parsed.ParseFromString(wire));
+    EXPECT_TRUE(AiAgentTag::isAiAgent(parsed));
+    EXPECT_EQ(parsed.ai_operator(), "Andy");
+    EXPECT_EQ(userDisplayName(parsed), QString("[AI] Claudette"));
+
+    ServerInfo_User human;
+    human.set_name("dawnwhalers");
+    EXPECT_FALSE(AiAgentTag::isAiAgent(human));
+}
+
+TEST(AvatarRulesTest, TakesPictureFormatsOnly)
+{
+    EXPECT_TRUE(AvatarRules::isAcceptedImage(QByteArray()));
+    EXPECT_TRUE(AvatarRules::isAcceptedImage(QByteArray("\x89PNG\r\n\x1a\nrest", 12)));
+    EXPECT_TRUE(AvatarRules::isAcceptedImage(QByteArray("\xff\xd8\xff\xe0rest", 8)));
+    EXPECT_TRUE(AvatarRules::isAcceptedImage(QByteArray("GIF89a....")));
+    EXPECT_TRUE(AvatarRules::isAcceptedImage(QByteArray("RIFF\x10\0\0\0WEBPVP8 ", 16)));
+    EXPECT_FALSE(AvatarRules::isAcceptedImage(QByteArray("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")));
+    EXPECT_FALSE(AvatarRules::isAcceptedImage(QByteArray("hello")));
 }
 } // namespace

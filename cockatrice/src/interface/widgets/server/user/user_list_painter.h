@@ -106,9 +106,10 @@ private:
                              int textX,
                              const QString &userName,
                              bool online,
-                             const Style &style);
+                             const Style &style,
+                             bool aiAgent = false);
     static void drawCountryFlag(QPainter *painter, const QRect &rect, int textX, const ServerInfo_User &userInfo);
-    static QList<Badge> buildBadges(const UserLevelFlags &userLevel, const QString &privLevel);
+    static QList<Badge> buildBadges(const UserLevelFlags &userLevel, const QString &privLevel, bool aiAgent = false);
     static void drawBadges(QPainter *painter,
                            const QStyleOptionViewItem &option,
                            const QRect &rect,

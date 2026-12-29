@@ -362,6 +362,7 @@
         <file>resources/replay/fastforward.svg</file>
         <file>resources/replay/pause.svg</file>
 
+        <file>resources/usericons/ai_agent.svg</file>
         <file>resources/usericons/pawn_single.svg</file>
         <file>resources/usericons/pawn_double.svg</file>
         <file>resources/usericons/pawn_dev_single.svg</file>

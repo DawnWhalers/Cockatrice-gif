@@ -1,5 +1,7 @@
 #include "user_list_painter.h"
 
+#include "../../interface/ai_agent_marks.h"
+
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_manager.h"
 #include "libcockatrice/protocol/pb/serverinfo_user.pb.h"
@@ -268,12 +270,27 @@ void UserListPainter::drawAvatar(QPainter *painter,
         painter->drawEllipse(avatarRect);
 
         const QPixmap pawn =
-            UserLevelPixmapGenerator::generatePixmap(24, userLevel, userInfo.pawn_colors(), false, privLevel);
+            AiAgentMarks::isAiAgent(userInfo)
+                ? AiAgentPixmapGenerator::generatePixmap(24)
+                : UserLevelPixmapGenerator::generatePixmap(24, userLevel, userInfo.pawn_colors(), false, privLevel);
 
         painter->drawPixmap(avatarRect.center().x() - 12, avatarRect.center().y() - 12, pawn);
     }
 
     painter->restore();
+
+    // An agent's own picture keeps a small robot in the corner, so a photo can't hide that it's an agent.
+    if (drewAvatar && AiAgentMarks::isAiAgent(userInfo)) {
+        const int badgeSize = qMax(12, avatarRect.width() / 2 - 2);
+        const QRect badgeRect(avatarRect.right() - badgeSize + 4, avatarRect.bottom() - badgeSize + 4, badgeSize,
+                              badgeSize);
+        painter->save();
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(style.base);
+        painter->drawEllipse(badgeRect.adjusted(-1, -1, 1, 1));
+        painter->drawPixmap(badgeRect, AiAgentPixmapGenerator::generatePixmap(badgeSize));
+        painter->restore();
+    }
 }
 
 void UserListPainter::drawStatusRing(QPainter *painter, const QRect &avatarRect, bool online, const Style &style)
@@ -292,7 +309,8 @@ void UserListPainter::drawUserName(QPainter *painter,
                                    int textX,
                                    const QString &userName,
                                    bool online,
-                                   const Style &style)
+                                   const Style &style,
+                                   bool aiAgent)
 {
     Q_UNUSED(option);
     // Family comes from the InterfaceDefault theme role; bold stays caller-side.
@@ -308,7 +326,14 @@ void UserListPainter::drawUserName(QPainter *painter,
         painter->drawText(nameRect.translated(1, 1), Qt::AlignVCenter | Qt::AlignLeft, elidedName);
     }
 
-    painter->setPen(online ? style.textOnline : style.textOffline);
+    QColor nameColor = online ? style.textOnline : style.textOffline;
+    if (aiAgent) {
+        nameColor = online ? AiAgentMarks::nameColor() : blend(AiAgentMarks::nameColor(), style.base, 0.5);
+        if (style.dark) {
+            nameColor = blend(nameColor, Qt::white, 0.35);
+        }
+    }
+    painter->setPen(nameColor);
     painter->drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft, elidedName);
 }
 
@@ -320,9 +345,14 @@ void UserListPainter::drawCountryFlag(QPainter *painter, const QRect &rect, int 
     }
 }
 
-QList<UserListPainter::Badge> UserListPainter::buildBadges(const UserLevelFlags &userLevel, const QString &privLevel)
+QList<UserListPainter::Badge>
+UserListPainter::buildBadges(const UserLevelFlags &userLevel, const QString &privLevel, bool aiAgent)
 {
     QList<Badge> badges;
+
+    if (aiAgent) {
+        badges << Badge{"AI", AiAgentMarks::nameColor()};
+    }
 
     if (userLevel.testFlag(ServerInfo_User::IsAdmin)) {
         badges << Badge{"ADMIN", QColor(245, 158, 11)};
@@ -434,10 +464,11 @@ void UserListPainter::paint(QPainter *painter,
     drawStatusRing(painter, avatarRect, online, style);
 
     const int textX = avatarRect.right() + TextSpacing;
-    drawUserName(painter, option, rect, cardRight, textX, userDisplayName(userInfo), online, style);
+    drawUserName(painter, option, rect, cardRight, textX, userDisplayName(userInfo), online, style,
+                 AiAgentMarks::isAiAgent(userInfo));
     drawCountryFlag(painter, rect, textX, userInfo);
 
-    const QList<Badge> badges = buildBadges(userLevel, privLevel);
+    const QList<Badge> badges = buildBadges(userLevel, privLevel, AiAgentMarks::isAiAgent(userInfo));
     drawBadges(painter, option, rect, cardRight, badges, online, style);
 
     painter->restore();
