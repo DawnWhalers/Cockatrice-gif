@@ -79,6 +79,16 @@ while :; do
 done
 echo "Database schema version $version"
 
+# WebSocket listener for browser and phone clients (port 4748). Off unless
+# WEBSOCKET_ENABLED=true is set on the Railway service.
+if [ "${WEBSOCKET_ENABLED:-false}" = "true" ]; then
+  WEBSOCKET_POOLS=1
+  MAX_USERS_WEBSOCKET=25
+else
+  WEBSOCKET_POOLS=0
+  MAX_USERS_WEBSOCKET=0
+fi
+
 mkdir -p /data
 umask 077
 cat > /data/servatrice.ini <<INI
@@ -87,7 +97,9 @@ name="$SERVER_NAME"
 id=1
 host=any
 port=4747
-websocket_number_pools=0
+websocket_number_pools=$WEBSOCKET_POOLS
+websocket_host=any
+websocket_port=4748
 writelog=0
 clientkeepalive=1
 max_player_inactivity_time=120
@@ -148,7 +160,7 @@ allow_create_as_judge=false
 enable_max_user_limit=true
 max_users_total=25
 max_users_tcp=25
-max_users_websocket=0
+max_users_websocket=$MAX_USERS_WEBSOCKET
 max_users_per_address=25
 max_registrations_per_ip=50
 max_games_per_user=5
