@@ -1,6 +1,7 @@
 #include "user_info_popup.h"
 
 #include "../../cards/art_crop_attribution.h"
+#include "../../interface/ai_agent_marks.h"
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_manager.h"
 #include "../../interface/widgets/tabs/tab_supervisor.h"
@@ -213,6 +214,7 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
     const QString shownName =
         userHasDisplayName(user) ? QString("%1 (%2)").arg(userDisplayName(user), userName) : userName;
     const QString privLevel = QString::fromStdString(user.privlevel());
+    const bool aiAgent = AiAgentMarks::isAiAgent(user);
 
     const bool dark = themeManager && themeManager->isDarkModeActive();
     const UserListPainter::Style style = UserListPainter::resolveStyle(qApp->palette(), dark);
@@ -311,10 +313,24 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
         p.setBrush(UserListPainter::blend(accent, style.base, dark ? 0.45 : 0.72));
         p.drawEllipse(ar);
         const QPixmap pawn =
-            UserLevelPixmapGenerator::generatePixmap(AvatarPawnSize, level, user.pawn_colors(), false, privLevel);
+            aiAgent ? AiAgentPixmapGenerator::generatePixmap(AvatarPawnSize)
+                    : UserLevelPixmapGenerator::generatePixmap(AvatarPawnSize, level, user.pawn_colors(), false,
+                                                               privLevel);
         p.drawPixmap(ar.center().x() - AvatarPawnSize / 2, ar.center().y() - AvatarPawnSize / 2, pawn);
     }
     p.restore();
+
+    // An agent's own picture keeps a small robot in the corner, so a photo can't hide that it's an agent.
+    if (aiAgent && !avatar.isNull()) {
+        const int badgeSize = AvatarSize / 3;
+        const QRect badgeRect(ar.right() - badgeSize + 4, ar.bottom() - badgeSize + 4, badgeSize, badgeSize);
+        p.save();
+        p.setPen(Qt::NoPen);
+        p.setBrush(style.base);
+        p.drawEllipse(badgeRect.adjusted(-1, -1, 1, 1));
+        p.drawPixmap(badgeRect, AiAgentPixmapGenerator::generatePixmap(badgeSize));
+        p.restore();
+    }
 
     // Status ring
     p.setPen(QPen(online ? QColor(34, 197, 94) : style.ringOffline, 2.5));
@@ -330,7 +346,11 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
     nf.setBold(true);
     nf.setPointSizeF(nf.pointSizeF() * 1.12);
     p.setFont(nf);
-    p.setPen(online ? style.textOnline : style.textOffline);
+    QColor nameColor = online ? style.textOnline : style.textOffline;
+    if (aiAgent) {
+        nameColor = dark ? UserListPainter::blend(AiAgentMarks::nameColor(), Qt::white, 0.35) : AiAgentMarks::nameColor();
+    }
+    p.setPen(nameColor);
     p.drawText(QRect(tx, ay, tw, AvatarSize / 2 + 4), Qt::AlignBottom | Qt::AlignLeft,
                QFontMetrics(nf).elidedText(shownName, Qt::ElideRight, tw));
 
@@ -340,7 +360,10 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
         QString text;
         QColor color;
     } badge;
-    if (level.testFlag(ServerInfo_User::IsAdmin)) {
+    if (aiAgent) {
+        // The pill names who runs the agent, the same words as the tooltips elsewhere.
+        badge = {AiAgentMarks::tooltip(user), AiAgentMarks::nameColor()};
+    } else if (level.testFlag(ServerInfo_User::IsAdmin)) {
         badge = {"ADMIN", QColor(245, 158, 11)};
     } else if (level.testFlag(ServerInfo_User::IsDeveloper)) {
         badge = {"DEV", QColor(185, 28, 28)};
@@ -360,6 +383,7 @@ void UserInfoHeaderWidget::paintEvent(QPaintEvent *)
         bf.setBold(true);
         p.setFont(bf);
         const QFontMetrics bfm(bf);
+        badge.text = bfm.elidedText(badge.text, Qt::ElideRight, qMax(0, tw - 10));
         const int bw = bfm.horizontalAdvance(badge.text) + 10;
         const QRect br(tx, ay + AvatarSize / 2 + 6, bw, 15);
         p.setPen(Qt::NoPen);

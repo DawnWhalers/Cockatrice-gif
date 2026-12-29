@@ -1,5 +1,6 @@
 #include "player_list_widget.h"
 
+#include "../../interface/ai_agent_marks.h"
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_icon.h"
 #include "../../interface/widgets/server/user/user_context_menu.h"
@@ -159,13 +160,26 @@ void PlayerListWidget::updatePlayerProperties(const ServerInfo_PlayerProperties 
     }
     if (prop.has_user_info()) {
         player->setData(3, Qt::UserRole, prop.user_info().user_level());
-        player->setIcon(3, UserLevelPixmapGenerator::generateIcon(
-                               12, UserLevelFlags(prop.user_info().user_level()), prop.user_info().pawn_colors(), false,
-                               QString::fromStdString(prop.user_info().privlevel())));
-        player->setText(4, userDisplayName(prop.user_info()));
-        if (userHasDisplayName(prop.user_info())) {
-            player->setToolTip(4, tr("User name: %1").arg(QString::fromStdString(prop.user_info().name())));
+        const ServerInfo_User &userInfo = prop.user_info();
+        const bool aiAgent = AiAgentMarks::isAiAgent(userInfo);
+        player->setIcon(3, aiAgent ? AiAgentPixmapGenerator::generateIcon(12)
+                                   : UserLevelPixmapGenerator::generateIcon(
+                                         12, UserLevelFlags(userInfo.user_level()), userInfo.pawn_colors(), false,
+                                         QString::fromStdString(userInfo.privlevel())));
+        player->setText(4, userDisplayName(userInfo));
+        QStringList toolTip;
+        if (aiAgent) {
+            toolTip << AiAgentMarks::tooltip(userInfo);
+            player->setToolTip(3, AiAgentMarks::tooltip(userInfo));
+            player->setForeground(4, QBrush(AiAgentMarks::nameColor()));
+        } else {
+            player->setToolTip(3, QString());
+            player->setForeground(4, QBrush());
         }
+        if (userHasDisplayName(userInfo)) {
+            toolTip << tr("User name: %1").arg(QString::fromStdString(userInfo.name()));
+        }
+        player->setToolTip(4, toolTip.join("\n"));
         const QString country = QString::fromStdString(prop.user_info().country());
         if (!country.isEmpty()) {
             player->setIcon(4, QIcon(CountryPixmapGenerator::generatePixmap(12, country)));

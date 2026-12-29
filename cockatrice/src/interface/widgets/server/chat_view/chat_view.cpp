@@ -3,6 +3,7 @@
 #include "../../../../client/settings/cache_settings.h"
 #include "../../client/sound_engine.h"
 #include "../../interface/card_localization.h"
+#include "../../interface/ai_agent_marks.h"
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_manager.h"
 #include "../../tabs/tab_supervisor.h"
@@ -354,6 +355,10 @@ void ChatView::appendMessage(QString message,
                 senderFormat.setFontWeight(QFont::Bold);
             }
         }
+        if (AiAgentMarks::isAiAgent(userInfo)) {
+            senderFormat.setForeground(QBrush(AiAgentMarks::nameColor()));
+            senderFormat.setToolTip(AiAgentMarks::tooltip(userInfo));
+        }
         senderFormat.setAnchor(true);
         senderFormat.setAnchorHref("user://" + QString::number(userLevel) + "_" + userName);
         if (sameSender) {
@@ -362,9 +367,12 @@ void ChatView::appendMessage(QString message,
             const int pixelSize = QFontInfo(cursor.charFormat().font()).pixelSize();
             bool isBuddy = userListProxy->isUserBuddy(userName);
             const QString privLevel = userInfo.has_privlevel() ? QString::fromStdString(userInfo.privlevel()) : "NONE";
-            cursor.insertImage(UserLevelPixmapGenerator::generatePixmap(pixelSize, userLevel, userInfo.pawn_colors(),
-                                                                        isBuddy, privLevel)
-                                   .toImage());
+            const QPixmap senderIcon =
+                AiAgentMarks::isAiAgent(userInfo)
+                    ? AiAgentPixmapGenerator::generatePixmap(pixelSize)
+                    : UserLevelPixmapGenerator::generatePixmap(pixelSize, userLevel, userInfo.pawn_colors(), isBuddy,
+                                                               privLevel);
+            cursor.insertImage(senderIcon.toImage());
             cursor.insertText(" ");
             cursor.setCharFormat(senderFormat);
             // Show the display name; the link and everything keyed on the sender keep the login name.

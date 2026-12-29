@@ -2,6 +2,7 @@
 
 #include "../../../../client/crash/crash_reporter.h"
 #include "../../../../client/settings/cache_settings.h"
+#include "../../interface/ai_agent_marks.h"
 #include "../../interface/pixel_map_generator.h"
 #include "../../interface/theme_manager.h"
 #include "../../interface/widgets/tabs/tab_supervisor.h"
@@ -243,13 +244,20 @@ void UserListTWI::setUserInfo(const ServerInfo_User &_userInfo)
     userInfo = _userInfo;
 
     setData(0, Qt::UserRole, userInfo.user_level());
-    setIcon(0, UserLevelPixmapGenerator::generateIcon(18, UserLevelFlags(userInfo.user_level()), userInfo.pawn_colors(),
-                                                      false, QString::fromStdString(userInfo.privlevel())));
+    const bool aiAgent = AiAgentMarks::isAiAgent(userInfo);
+    setIcon(0, aiAgent ? AiAgentPixmapGenerator::generateIcon(18)
+                       : UserLevelPixmapGenerator::generateIcon(18, UserLevelFlags(userInfo.user_level()),
+                                                                userInfo.pawn_colors(), false,
+                                                                QString::fromStdString(userInfo.privlevel())));
     setIcon(1, QIcon(CountryPixmapGenerator::generatePixmap(18, QString::fromStdString(userInfo.country()))));
     setData(2, Qt::UserRole, QString::fromStdString(userInfo.name()));
     setData(2, Qt::DisplayRole, QString::fromStdString(userInfo.name()));
     setData(3, Qt::InitialSortOrderRole, QString::fromStdString(userInfo.privlevel()));
     setData(0, UserListRoles::UserInfo, QVariant::fromValue(userInfo));
+    const QString toolTip = aiAgent ? AiAgentMarks::tooltip(userInfo) : QString();
+    for (int column = 0; column < 3; ++column) {
+        setData(column, Qt::ToolTipRole, toolTip);
+    }
 }
 
 void UserListTWI::setOnline(bool online)

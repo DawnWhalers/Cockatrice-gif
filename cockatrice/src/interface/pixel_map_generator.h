@@ -75,6 +75,21 @@ public:
     }
 };
 
+/// The robot icon shown in place of the user-level pawn for accounts the server marks as AI agents.
+class AiAgentPixmapGenerator
+{
+private:
+    static QMap<int, QIcon> iconCache;
+
+public:
+    static QIcon generateIcon(int minHeight);
+    static QPixmap generatePixmap(int height);
+    static void clear()
+    {
+        iconCache.clear();
+    }
+};
+
 class UserLevelPixmapGenerator
 {
 private:

@@ -2,6 +2,7 @@
 
 #include "../../../client/settings/cache_settings.h"
 #include "../../theme_icon.h"
+#include "../interface/ai_agent_marks.h"
 #include "../interface/pixel_map_generator.h"
 #include "libcockatrice/protocol/pb/serverinfo_user.pb.h"
 #include "user/user_list_proxy.h"
@@ -100,7 +101,8 @@ QVariant GamesModel::data(const QModelIndex &index, int role) const
     if (role == Qt::UserRole) {
         return index.row();
     }
-    if (role != Qt::DisplayRole && role != SORT_ROLE && role != Qt::DecorationRole && role != Qt::TextAlignmentRole) {
+    if (role != Qt::DisplayRole && role != SORT_ROLE && role != Qt::DecorationRole && role != Qt::TextAlignmentRole &&
+        role != Qt::ForegroundRole && role != Qt::ToolTipRole) {
         return QVariant();
     }
     if ((index.row() >= gameList.size()) || (index.column() >= columnCount())) {
@@ -108,6 +110,17 @@ QVariant GamesModel::data(const QModelIndex &index, int role) const
     }
 
     const ServerInfo_Game &gameentry = gameList[index.row()];
+    if (role == Qt::ForegroundRole || role == Qt::ToolTipRole) {
+        // Only a host the server marks as an AI agent gets a color and a tooltip.
+        if (index.column() != HOST || !AiAgentMarks::isAiAgent(getGameHost(gameentry))) {
+            return QVariant();
+        }
+        const ServerInfo_User &host = getGameHost(gameentry);
+        if (role == Qt::ForegroundRole) {
+            return AiAgentMarks::nameColor();
+        }
+        return AiAgentMarks::tooltip(host);
+    }
     switch (index.column()) {
         case ROOM:
             return rooms.value(gameentry.room_id());
@@ -147,6 +160,9 @@ QVariant GamesModel::data(const QModelIndex &index, int role) const
                     return userDisplayName(getGameHost(gameentry));
                 case Qt::DecorationRole: {
                     const ServerInfo_User &host = getGameHost(gameentry);
+                    if (AiAgentMarks::isAiAgent(host)) {
+                        return AiAgentPixmapGenerator::generateIcon(13);
+                    }
                     return UserLevelPixmapGenerator::generateIcon(13, UserLevelFlags(host.user_level()),
                                                                   host.pawn_colors(), false,
                                                                   QString::fromStdString(host.privlevel()));
