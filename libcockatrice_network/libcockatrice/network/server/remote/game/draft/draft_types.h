@@ -10,12 +10,12 @@
  */
 struct DraftCardData
 {
-    QString name;
-    QString setCode;
-    QString collectorNumber;
-    QString rarity; ///< common, uncommon, rare, mythic; empty when unknown
-    QString typeLine;
-    QString providerId; ///< Scryfall id of the printing, when known
+    QString name{};
+    QString setCode{};
+    QString collectorNumber{};
+    QString rarity{}; ///< common, uncommon, rare, mythic; empty when unknown
+    QString typeLine{};
+    QString providerId{}; ///< Scryfall id of the printing, when known
     bool commander = false;
 
     bool operator==(const DraftCardData &other) const = default;
