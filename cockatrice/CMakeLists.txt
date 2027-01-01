@@ -245,6 +245,8 @@ set(cockatrice_SOURCES
     src/interface/widgets/feature_intro/feature_intro_badge.cpp
     src/interface/widgets/feature_intro/feature_intro_badge.h
     src/interface/widgets/game_hosting/create_game_form_widget.cpp
+    src/interface/widgets/game_hosting/draft_settings_widget.cpp
+    src/interface/widgets/game/draft_view_widget.cpp
     src/interface/widgets/game_hosting/game_creation_options.cpp
     src/interface/widgets/general/background_sources.cpp
     src/interface/widgets/general/display/background_plate_widget.cpp

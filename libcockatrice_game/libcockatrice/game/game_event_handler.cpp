@@ -30,6 +30,7 @@
 #include <libcockatrice/protocol/get_pb_extension.h>
 #include <libcockatrice/protocol/pb/command_concede.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_select.pb.h>
+#include <libcockatrice/protocol/pb/event_draft_state.pb.h>
 #include <libcockatrice/protocol/pb/command_delete_arrow.pb.h>
 #include <libcockatrice/protocol/pb/command_draw_cards.pb.h>
 #include <libcockatrice/protocol/pb/command_game_say.pb.h>
@@ -194,6 +195,10 @@ void GameEventHandler::processGameEventContainer(const GameEventContainer &cont,
                     break;
                 case GameEvent::PLAYER_ORDER_CHANGED:
                     eventPlayerOrderChanged(event.GetExtension(Event_PlayerOrderChanged::ext), playerId, context);
+                    break;
+                case GameEvent::DRAFT_STATE:
+                    // Each client gets its own copy: its pack and pool, or only the seats for a spectator.
+                    emit draftStateChanged(event.GetExtension(Event_DraftState::ext));
                     break;
 
                 default: {

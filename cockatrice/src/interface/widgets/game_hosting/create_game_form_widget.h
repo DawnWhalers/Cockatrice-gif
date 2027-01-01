@@ -13,6 +13,7 @@
 #include <libcockatrice/utility/macros.h>
 #include <qtmetamacros.h>
 
+class DraftSettingsWidget;
 class QCheckBox;
 class QLineEdit;
 class QRadioButton;
@@ -40,10 +41,13 @@ public:
     void setReadOnly(bool readOnly);
     void focusDescription();
     [[nodiscard]] bool isRememberSettingsChecked() const;
+    /** @brief Why the form cannot create the game yet, or empty when it can. */
+    [[nodiscard]] QString problem() const;
     void setRememberSettingsChecked(bool checked);
 
 private slots:
     void spectatorsAllowedChanged(QT_STATE_CHANGED_T state);
+    void draftEnabledChanged(bool enabled);
 
 private:
     bool registeredUser;
@@ -64,6 +68,7 @@ private:
     QCheckBox *shareDecklistsOnLoadCheckBox;
     QCheckBox *shufflePlayersCheckBox;
     QCheckBox *rememberGameSettings;
+    DraftSettingsWidget *draftSettingsWidget;
 };
 
 #endif // CREATE_GAME_FORM_WIDGET_H

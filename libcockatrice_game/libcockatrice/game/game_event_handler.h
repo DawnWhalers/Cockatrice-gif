@@ -22,6 +22,7 @@
 #include <QObject>
 #include <QPair>
 #include <QString>
+#include <libcockatrice/protocol/pb/event_draft_state.pb.h>
 #include <libcockatrice/protocol/pb/event_leave.pb.h>
 #include <qtmetamacros.h>
 
@@ -437,6 +438,8 @@ signals:
     void spectatorJoined(const ServerInfo_PlayerProperties &spectatorInfo);
     void spectatorLeft(int leavingSpectatorId);
     void arrowDeleted(int creatorId, int arrowId);
+    /** @brief A draft table sent this client its view of the draft. */
+    void draftStateChanged(const Event_DraftState &state);
 
     /** @} */
 

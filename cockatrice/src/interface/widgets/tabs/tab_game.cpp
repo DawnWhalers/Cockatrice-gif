@@ -1,5 +1,7 @@
 #include "tab_game.h"
 
+#include "../game/draft_view_widget.h"
+
 #include "../../../client/settings/cache_settings.h"
 #include "../../../client/settings/shortcuts_settings.h"
 #include "../../../database/interface/settings_card_preference_provider.h"
@@ -230,6 +232,32 @@ void TabGame::connectToGameEventHandler()
             &TabGame::processRemotePlayerDeckSelect);
     connect(game->getGameEventHandler(), &GameEventHandler::remotePlayersDecksSelected, this,
             &TabGame::processMultipleRemotePlayerDeckSelect);
+    connect(game->getGameEventHandler(), &GameEventHandler::draftStateChanged, this, &TabGame::processDraftState);
+}
+
+void TabGame::processDraftState(const Event_DraftState &state)
+{
+    const bool first = draftView == nullptr;
+    const auto previousStatus = first ? Event_DraftState::NOT_STARTED : draftView->getStatus();
+    if (first) {
+        draftView = new DraftViewWidget(game, mainWidget);
+        mainWidget->addWidget(draftView);
+        connect(draftView, &DraftViewWidget::cardHovered, this, [this](const CardRef &ref) { viewCardInfo(ref); });
+        connect(draftView, &DraftViewWidget::openDeckEditor, this, &TabGame::openDeckEditor);
+        connect(draftView, &DraftViewWidget::showDeckLoading, this,
+                [this]() { mainWidget->setCurrentWidget(deckViewContainerWidget); });
+
+        showDraftButton = new QPushButton(tr("Show the draft and my pool"));
+        connect(showDraftButton, &QPushButton::clicked, this, [this]() { mainWidget->setCurrentWidget(draftView); });
+        deckViewContainerLayout->insertWidget(0, showDraftButton, 0, Qt::AlignLeft);
+    }
+    draftView->setState(state);
+
+    // The draft is the table's first stage: show it until it ends, and once more when it does.
+    if (!game->getGameMetaInfo()->started() &&
+        (first || state.status() != Event_DraftState::FINISHED || previousStatus != Event_DraftState::FINISHED)) {
+        mainWidget->setCurrentWidget(draftView);
+    }
 }
 
 void TabGame::connectMessageLogToGameEventHandler()

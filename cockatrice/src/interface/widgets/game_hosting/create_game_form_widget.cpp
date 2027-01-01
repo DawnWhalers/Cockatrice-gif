@@ -1,5 +1,7 @@
 #include "create_game_form_widget.h"
 
+#include "draft_settings_widget.h"
+
 #include <QCheckBox>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -116,6 +118,10 @@ CreateGameFormWidget::CreateGameFormWidget(const QMap<int, QString> &gameTypes,
     auto *gameSetupOptionsGroupBox = new QGroupBox(tr("Game setup options"));
     gameSetupOptionsGroupBox->setLayout(gameSetupOptionsLayout);
 
+    draftSettingsWidget = new DraftSettingsWidget;
+    connect(draftSettingsWidget, &DraftSettingsWidget::draftEnabledChanged, this,
+            &CreateGameFormWidget::draftEnabledChanged);
+
     auto *grid = new QGridLayout;
 
     // Top row
@@ -131,6 +137,8 @@ CreateGameFormWidget::CreateGameFormWidget(const QMap<int, QString> &gameTypes,
     rightLayout->addWidget(gameSetupOptionsGroupBox);         // bottom
 
     grid->addLayout(rightLayout, 1, 1);
+
+    grid->addWidget(draftSettingsWidget, 2, 0, 1, 2);
 
     // Bottom row
     grid->addWidget(rememberGameSettings, 3, 0, 1, 2); // span both columns if needed
@@ -154,6 +162,10 @@ void CreateGameFormWidget::setOptions(const GameCreationOptions &options)
     startingLifeTotalEdit->setValue(options.startingLifeTotal);
     shareDecklistsOnLoadCheckBox->setChecked(options.shareDecklistsOnLoad);
     shufflePlayersCheckBox->setChecked(options.shufflePlayers);
+    draftSettingsWidget->setDraftEnabled(options.draft);
+    if (options.draft) {
+        draftSettingsWidget->setSettings(options.draftSettings);
+    }
 
     for (auto it = gameTypeCheckBoxes.cbegin(); it != gameTypeCheckBoxes.cend(); ++it) {
         it.value()->setChecked(options.gameTypeIds.contains(it.key()));
@@ -177,6 +189,10 @@ GameCreationOptions CreateGameFormWidget::options() const
     options.startingLifeTotal = startingLifeTotalEdit->value();
     options.shareDecklistsOnLoad = shareDecklistsOnLoadCheckBox->isChecked();
     options.shufflePlayers = shufflePlayersCheckBox->isChecked();
+    options.draft = draftSettingsWidget->isDraftEnabled();
+    if (options.draft) {
+        options.draftSettings = draftSettingsWidget->settings();
+    }
 
     for (auto it = gameTypeCheckBoxes.cbegin(); it != gameTypeCheckBoxes.cend(); ++it) {
         if (it.value()->isChecked()) {
@@ -235,6 +251,7 @@ void CreateGameFormWidget::setReadOnly(bool readOnly)
     for (auto *gameTypeCheckBox : gameTypeCheckBoxes) {
         gameTypeCheckBox->setEnabled(editable);
     }
+    draftSettingsWidget->setReadOnly(readOnly);
 }
 
 void CreateGameFormWidget::focusDescription()
@@ -257,4 +274,19 @@ void CreateGameFormWidget::spectatorsAllowedChanged(QT_STATE_CHANGED_T state)
     spectatorsNeedPasswordCheckBox->setEnabled(state);
     spectatorsCanTalkCheckBox->setEnabled(state);
     spectatorsSeeEverythingCheckBox->setEnabled(state);
+}
+
+QString CreateGameFormWidget::problem() const
+{
+    return draftSettingsWidget->problem();
+}
+
+void CreateGameFormWidget::draftEnabledChanged(bool enabled)
+{
+    // The server seats every player of a draft table and at most eight of them.
+    maxPlayersEdit->setMaximum(enabled ? 8 : 100);
+    createGameAsSpectatorCheckBox->setEnabled(!enabled && spectatorsAllowedCheckBox->isEnabled());
+    if (enabled) {
+        createGameAsSpectatorCheckBox->setChecked(false);
+    }
 }

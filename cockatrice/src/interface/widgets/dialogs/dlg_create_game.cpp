@@ -82,6 +82,12 @@ void DlgCreateGame::actOK()
 {
     clearError();
 
+    const QString problem = form->problem();
+    if (!problem.isEmpty()) {
+        showError(problem);
+        return;
+    }
+
     const GameCreationOptions options = form->options();
     Command_CreateGame cmd = options.toCreateGameCommand();
 

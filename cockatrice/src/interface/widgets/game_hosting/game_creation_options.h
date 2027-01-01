@@ -7,6 +7,7 @@
 #define GAME_CREATION_OPTIONS_H
 
 #include "libcockatrice/protocol/pb/room_commands.pb.h"
+#include "libcockatrice/protocol/pb/serverinfo_draft.pb.h"
 
 #include <QList>
 #include <QMap>
@@ -38,6 +39,9 @@ struct GameCreationOptions
     bool shareDecklistsOnLoad = false;
     bool shufflePlayers = false;
     QList<int> gameTypeIds;
+    /// Whether the table drafts before the game; the settings are only sent when it does.
+    bool draft = false;
+    ServerInfo_DraftSettings draftSettings;
 
     /**
      * @brief Reads the remembered create-game settings.

@@ -62,6 +62,8 @@ class GameReplay;
 class LineEditCompleter;
 class QDockWidget;
 class QStackedWidget;
+class DraftViewWidget;
+class Event_DraftState;
 
 class TabGame : public Tab
 {
@@ -79,6 +81,8 @@ private:
     CardInfoFrameWidget *cardInfoFrameWidget;
     PlayerListWidget *playerListWidget;
     QPushButton *inviteButton = nullptr;
+    DraftViewWidget *draftView = nullptr;
+    QPushButton *showDraftButton = nullptr;
     QLabel *timeElapsedLabel;
     MessageLogWidget *messageLog;
     QLabel *sayLabel;
@@ -144,6 +148,7 @@ private:
     void createDeckViewContainerWidget(bool bReplay = false);
     void createReplayDock(GameReplay *replay);
     void updateInviteButtonState();
+    void processDraftState(const Event_DraftState &state);
 signals:
     void gameClosing(TabGame *tab);
     void containerProcessingStarted(const GameEventContext &context);

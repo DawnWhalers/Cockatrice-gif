@@ -1,6 +1,7 @@
 #include "game_creation_options.h"
 
 #include <QSet>
+#include <algorithm>
 #include <libcockatrice/interfaces/interface_game_settings_provider.h>
 #include <libcockatrice/protocol/pb/serverinfo_game.pb.h>
 
@@ -57,6 +58,10 @@ GameCreationOptions GameCreationOptions::fromGameInfo(const ServerInfo_Game &gam
     options.spectatorsSeeEverything = gameInfo.spectators_omniscient();
     options.shareDecklistsOnLoad = gameInfo.share_decklists_on_load();
     options.shufflePlayers = gameInfo.shuffle_players();
+    options.draft = gameInfo.has_draft();
+    if (options.draft) {
+        options.draftSettings = gameInfo.draft();
+    }
 
     QSet<int> selectedTypes;
     for (int i = 0; i < gameInfo.game_types_size(); ++i) {
@@ -90,6 +95,12 @@ Command_CreateGame GameCreationOptions::toCreateGameCommand() const
     cmd.set_shuffle_players(shufflePlayers);
     for (int gameTypeId : gameTypeIds) {
         cmd.add_game_type_ids(gameTypeId);
+    }
+    if (draft) {
+        cmd.mutable_draft()->CopyFrom(draftSettings);
+        // A drafter needs a seat, and the server seats at most eight.
+        cmd.set_join_as_spectator(false);
+        cmd.set_max_players(std::clamp(maxPlayers, 1, 8));
     }
     return cmd;
 }
