@@ -17,3 +17,28 @@ message Response_Cube {
     // Why an import or save failed, in words for the player.
     optional string error = 2;
 }
+
+// How one card of a cube fared over the cube's finished drafts.
+message ServerInfo_CubeCardPicks {
+    optional string name = 1;
+    // Copies opened in a pack.
+    optional uint32 dealt = 2;
+    // Copies a player chose.
+    optional uint32 picked = 3;
+    // Sum of the pick numbers of those choices (1 is the first pick of a fresh pack).
+    optional uint32 pick_sum = 4;
+    // Copies a player chose as the first pick of a pack.
+    optional uint32 first_picks = 5;
+    // Copies taken at random, when a clock ran out or a seat had left.
+    optional uint32 random_picks = 6;
+}
+
+message Response_CubePickStats {
+    extend Response {
+        optional Response_CubePickStats ext = 1403;
+    }
+    optional uint32 cube_id = 1;
+    // Finished drafts counted.
+    optional uint32 drafts = 2;
+    repeated ServerInfo_CubeCardPicks cards = 3;
+}

@@ -1,6 +1,7 @@
 #include "server_draft_controller.h"
 
 #include "../../server.h"
+#include "../../server_database_interface.h"
 #include "../../server_response_containers.h"
 #include "../../server_room.h"
 #include "../server_abstract_participant.h"
@@ -61,7 +62,8 @@ void Server_DraftController::sanitiseSettings(ServerInfo_DraftSettings &s)
     s.set_commander_picks(static_cast<unsigned>(
         clampInt(static_cast<int>(s.commander_picks()), 1, static_cast<int>(s.commander_pack_size()))));
     const int timer = static_cast<int>(s.pick_timer_seconds());
-    s.set_pick_timer_seconds(timer <= 0 ? 0u : static_cast<unsigned>(clampInt(timer, MinTimerSeconds, MaxTimerSeconds)));
+    s.set_pick_timer_seconds(timer <= 0 ? 0u
+                                        : static_cast<unsigned>(clampInt(timer, MinTimerSeconds, MaxTimerSeconds)));
     if (s.pick_timer_seconds() == 0) {
         s.set_shrinking_timer(false);
     }
@@ -184,24 +186,24 @@ Response::ResponseCode Server_DraftController::start(const ServerInfo_DraftSetti
         fetchesLeft = static_cast<int>(codes.size());
         QPointer<Server_DraftController> self(this);
         for (const QString &code : codes) {
-            cardSource->fetchSet(code, this, [self, thisAttempt, code](const QList<DraftCardData> &cards,
-                                                                       const QString &error) {
-                if (!self) {
-                    return;
-                }
-                QMutexLocker inner(&self->game->gameMutex);
-                if (self->attempt != thisAttempt || self->status != Event_DraftState::PREPARING) {
-                    return;
-                }
-                if (!error.isEmpty()) {
-                    self->fail(error);
-                    return;
-                }
-                self->fetchedSets.insert(code, cards);
-                if (--self->fetchesLeft == 0) {
-                    self->buildSets();
-                }
-            });
+            cardSource->fetchSet(code, this,
+                                 [self, thisAttempt, code](const QList<DraftCardData> &cards, const QString &error) {
+                                     if (!self) {
+                                         return;
+                                     }
+                                     QMutexLocker inner(&self->game->gameMutex);
+                                     if (self->attempt != thisAttempt || self->status != Event_DraftState::PREPARING) {
+                                         return;
+                                     }
+                                     if (!error.isEmpty()) {
+                                         self->fail(error);
+                                         return;
+                                     }
+                                     self->fetchedSets.insert(code, cards);
+                                     if (--self->fetchesLeft == 0) {
+                                         self->buildSets();
+                                     }
+                                 });
         }
         return Response::RespOk;
     }
@@ -347,6 +349,9 @@ void Server_DraftController::afterPicks()
 {
     pickForAbsentSeats();
     if (engine.isFinished()) {
+        if (status != Event_DraftState::FINISHED) {
+            recordPickHistory();
+        }
         status = Event_DraftState::FINISHED;
         deadlines.clear();
         clockTimer->stop();
@@ -354,6 +359,29 @@ void Server_DraftController::afterPicks()
         refreshClocks();
     }
     broadcast();
+}
+
+void Server_DraftController::recordPickHistory()
+{
+    // Only a cube saved on the server keeps a pick history.
+    const int cubeId = static_cast<int>(settings.cube_id());
+    if (cubeId == 0 || settings.mode() != ServerInfo_DraftSettings::CUBE || game->getRoom() == nullptr) {
+        return;
+    }
+    Server *server = game->getRoom()->getServer();
+    if (server == nullptr) {
+        return;
+    }
+    const QList<DraftEngine::CardPickStat> stats = engine.pickStats();
+    // The database belongs to the server's own thread; write there, without waiting.
+    QMetaObject::invokeMethod(
+        server,
+        [server, cubeId, stats]() {
+            if (Server_DatabaseInterface *db = server->getDatabaseInterface()) {
+                db->recordCubeDraft(cubeId, stats);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void Server_DraftController::pickForAbsentSeats()
@@ -618,8 +646,7 @@ void Server_DraftController::broadcast()
 void Server_DraftController::enqueueStateFor(Server_AbstractParticipant *participant, ResponseContainer &rc)
 {
     QMutexLocker locker(&game->gameMutex);
-    rc.enqueuePostResponseItem(ServerMessage::GAME_EVENT_CONTAINER,
-                               game->prepareGameEvent(stateFor(participant), -1));
+    rc.enqueuePostResponseItem(ServerMessage::GAME_EVENT_CONTAINER, game->prepareGameEvent(stateFor(participant), -1));
 }
 
 Response::ResponseCode Server_DraftController::validateDeck(int playerId, const DeckList *deck, QString *reason) const
@@ -663,7 +690,8 @@ Response::ResponseCode Server_DraftController::validateDeck(int playerId, const 
         for (auto it = inMain.constBegin(); it != inMain.constEnd(); ++it) {
             if (it.value() > 1) {
                 if (reason) {
-                    *reason = QStringLiteral("This draft is singleton: %1 is in the deck more than once.").arg(it.key());
+                    *reason =
+                        QStringLiteral("This draft is singleton: %1 is in the deck more than once.").arg(it.key());
                 }
                 return Response::RespContextError;
             }

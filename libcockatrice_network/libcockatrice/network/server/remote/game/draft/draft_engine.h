@@ -29,6 +29,30 @@ public:
         Finished,    ///< the draft is over
     };
 
+    /** @brief One card taken from a pack, in the order the picks were made. */
+    struct PickRecord
+    {
+        DraftCardData card;
+        int round = 1;
+        /// Where in its pack the card went, from 1 (the first pick of a fresh pack).
+        int pickNumber = 1;
+        bool random = false;
+        bool commanderRound = false;
+    };
+
+    /** @brief How one card of a cube fared over one or more drafts, summed by card name. */
+    struct CardPickStat
+    {
+        QString name{};
+        int dealt = 0;       ///< copies opened in a pack
+        int picked = 0;      ///< copies a player chose
+        int pickSum = 0;     ///< sum of the pick numbers of those choices
+        int firstPicks = 0;  ///< copies a player chose as the first pick of a pack
+        int randomPicks = 0; ///< copies taken at random, when a clock ran out or a seat had left
+
+        bool operator==(const CardPickStat &other) const = default;
+    };
+
     struct Seat
     {
         int playerId = -1;
@@ -103,6 +127,20 @@ public:
      */
     DraftCard pickRandom(int playerId, const DraftRandom &randomSource);
 
+    /** @brief Every pick so far, oldest first. */
+    const QList<PickRecord> &getPickLog() const
+    {
+        return pickLog;
+    }
+
+    /**
+     * @brief The draft so far summed by card name, for the cube's pick history.
+     *
+     * Cards dealt and never taken (the rest of a commander pack, say) count as
+     * dealt only.
+     */
+    QList<CardPickStat> pickStats() const;
+
     /** @brief Marks a seat as left; the controller then picks at random for it. */
     void setLeft(int playerId, bool left);
 
@@ -119,6 +157,8 @@ public:
 private:
     QList<Seat> seats;
     QList<DraftRound> rounds;
+    QList<int> roundPackSizes;
+    QList<PickRecord> pickLog;
     int roundIndex = 0;
     int totalPicks = 0;
     bool started = false;

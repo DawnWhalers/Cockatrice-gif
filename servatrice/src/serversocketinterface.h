@@ -103,6 +103,7 @@ class Command_CubeGet;
 class Command_CubeSave;
 class Command_CubeDelete;
 class Command_CubeImport;
+class Command_CubePickStats;
 class Command_CreateRoom;
 class Command_DeleteRoom;
 class Command_ReportAssign;
@@ -227,6 +228,7 @@ private:
     Response::ResponseCode cmdCubeSave(const Command_CubeSave &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdCubeDelete(const Command_CubeDelete &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdCubeImport(const Command_CubeImport &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCubePickStats(const Command_CubePickStats &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdCreateRoom(const Command_CreateRoom &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdDeleteRoom(const Command_DeleteRoom &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdReplayDownloadByGameId(const Command_ReplayDownloadByGameId &cmd, ResponseContainer &rc);

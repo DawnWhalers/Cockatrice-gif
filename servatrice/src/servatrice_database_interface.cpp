@@ -31,17 +31,17 @@
 #include <QSetIterator>
 #include <QSharedPointer>
 #include <QSqlError>
-#include <QSqlRecord>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QStringList>
 #include <QUuid>
-#include <libcockatrice/protocol/ai_agent_tag.h>
 #include <QVariant>
 #include <QVariantList>
 #include <QtGlobal>
 #include <algorithm>
 #include <google/protobuf/stubs/common.h>
 #include <libcockatrice/deck_list/deck_list.h>
+#include <libcockatrice/protocol/ai_agent_tag.h>
 #include <libcockatrice/protocol/pb/game_replay.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_user.pb.h>
 #include <libcockatrice/utility/cryptoutil.h>
@@ -367,7 +367,8 @@ bool Servatrice_DatabaseInterface::registerUser(const QString &userName,
     query->bindValue(":active", active ? 1 : 0);
     query->bindValue(":token", token);
     // NULL, not '', so accounts without a display name never collide on the unique key.
-    query->bindValue(":displayName", displayName.isEmpty() ? QVariant(QMetaType(QMetaType::QString)) : QVariant(displayName));
+    query->bindValue(":displayName",
+                     displayName.isEmpty() ? QVariant(QMetaType(QMetaType::QString)) : QVariant(displayName));
 
     if (!execSqlQuery(query)) {
         qCWarning(DatabaseInterfaceLog) << "Failed to insert user: " << query->lastError()
@@ -1657,10 +1658,11 @@ ServerInfo_User Servatrice_DatabaseInterface::getUserData(const QString &name, b
             return result;
         }
 
-        QSqlQuery *query = prepareQuery("select id, name, admin, country, privlevel, leftPawnColorOverride, "
-                                        "rightPawnColorOverride, realname, avatar_bmp, registrationDate, "
-                                        "email, clientid, card_art_params, displayname, ai_agent, ai_operator from {prefix}_users where "
-                                        "name = :name and active = 1");
+        QSqlQuery *query = prepareQuery(
+            "select id, name, admin, country, privlevel, leftPawnColorOverride, "
+            "rightPawnColorOverride, realname, avatar_bmp, registrationDate, "
+            "email, clientid, card_art_params, displayname, ai_agent, ai_operator from {prefix}_users where "
+            "name = :name and active = 1");
         query->bindValue(":name", name);
         if (!execSqlQuery(query)) {
             return result;
@@ -1761,11 +1763,12 @@ QMap<QString, ServerInfo_User> Servatrice_DatabaseInterface::getBuddyList(const 
     if (server->getAuthenticationMethod() == Servatrice::AuthenticationSql) {
         checkSql();
 
-        QSqlQuery *query = prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
-                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname, a.ai_agent, a.ai_operator "
-                                        "from {prefix}_users a "
-                                        "left join {prefix}_buddylist b on a.id = b.id_user2 left join {prefix}_users "
-                                        "c on b.id_user1 = c.id where c.name = :name");
+        QSqlQuery *query =
+            prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
+                         "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname, a.ai_agent, a.ai_operator "
+                         "from {prefix}_users a "
+                         "left join {prefix}_buddylist b on a.id = b.id_user2 left join {prefix}_users "
+                         "c on b.id_user1 = c.id where c.name = :name");
         query->bindValue(":name", name);
         if (!execSqlQuery(query)) {
             return result;
@@ -1786,11 +1789,12 @@ QMap<QString, ServerInfo_User> Servatrice_DatabaseInterface::getIgnoreList(const
     if (server->getAuthenticationMethod() == Servatrice::AuthenticationSql) {
         checkSql();
 
-        QSqlQuery *query = prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
-                                        "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname, a.ai_agent, a.ai_operator "
-                                        "from {prefix}_users a "
-                                        "left join {prefix}_ignorelist b on a.id = b.id_user2 left join {prefix}_users "
-                                        "c on b.id_user1 = c.id where c.name = :name");
+        QSqlQuery *query =
+            prepareQuery("select a.id, a.name, a.admin, a.country, a.privlevel, "
+                         "a.leftPawnColorOverride, a.rightPawnColorOverride, a.displayname, a.ai_agent, a.ai_operator "
+                         "from {prefix}_users a "
+                         "left join {prefix}_ignorelist b on a.id = b.id_user2 left join {prefix}_users "
+                         "c on b.id_user1 = c.id where c.name = :name");
         query->bindValue(":name", name);
         if (!execSqlQuery(query)) {
             return result;
@@ -2608,7 +2612,7 @@ bool Servatrice_DatabaseInterface::updateUserAccount(const QString &userName, co
     }
     if (update.hasDisplayName) {
         query->bindValue(":displayName", update.displayName.isEmpty() ? QVariant(QMetaType(QMetaType::QString))
-                                                                       : QVariant(update.displayName));
+                                                                      : QVariant(update.displayName));
     }
     query->bindValue(":userName", userName);
 
@@ -5258,7 +5262,6 @@ bool Servatrice_DatabaseInterface::clearCardArtParams(int userId)
     return execSqlQuery(query);
 }
 
-
 namespace
 {
 /// Qt binds a null QString as SQL NULL; the new tables' text columns are NOT NULL.
@@ -5393,6 +5396,78 @@ bool Servatrice_DatabaseInterface::deleteCube(int cubeId, int userId)
     query->bindValue(":id", cubeId);
     query->bindValue(":owner", userId);
     return execSqlQuery(query) && query->numRowsAffected() > 0;
+}
+
+bool Servatrice_DatabaseInterface::recordCubeDraft(int cubeId, const QList<DraftEngine::CardPickStat> &stats)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    if (!sqlDatabase.transaction()) {
+        return false;
+    }
+    QSqlQuery *count = prepareQuery("update {prefix}_cubes set drafts = drafts + 1 where id = :id");
+    count->bindValue(":id", cubeId);
+    if (!execSqlQuery(count) || count->numRowsAffected() <= 0) {
+        // The cube was deleted while the table drafted it.
+        sqlDatabase.rollback();
+        return false;
+    }
+    for (const auto &stat : stats) {
+        const QString name = stat.name.trimmed().left(200);
+        if (name.isEmpty()) {
+            continue;
+        }
+        QSqlQuery *query = prepareQuery(
+            "insert into {prefix}_cube_picks (id_cube, card_name, dealt, picked, pick_sum, first_picks, random_picks) "
+            "values (:id, :name, :dealt, :picked, :pick_sum, :first_picks, :random_picks) "
+            "on duplicate key update dealt = dealt + values(dealt), picked = picked + values(picked), "
+            "pick_sum = pick_sum + values(pick_sum), first_picks = first_picks + values(first_picks), "
+            "random_picks = random_picks + values(random_picks)");
+        query->bindValue(":id", cubeId);
+        query->bindValue(":name", name);
+        query->bindValue(":dealt", stat.dealt);
+        query->bindValue(":picked", stat.picked);
+        query->bindValue(":pick_sum", stat.pickSum);
+        query->bindValue(":first_picks", stat.firstPicks);
+        query->bindValue(":random_picks", stat.randomPicks);
+        if (!execSqlQuery(query)) {
+            sqlDatabase.rollback();
+            return false;
+        }
+    }
+    return sqlDatabase.commit();
+}
+
+bool Servatrice_DatabaseInterface::getCubePickStats(int cubeId, int &drafts, QList<DraftEngine::CardPickStat> &stats)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    QSqlQuery *count = prepareQuery("select drafts from {prefix}_cubes where id = :id");
+    count->bindValue(":id", cubeId);
+    if (!execSqlQuery(count)) {
+        return false;
+    }
+    drafts = count->next() ? count->value(0).toInt() : 0;
+    QSqlQuery *query = prepareQuery("select card_name, dealt, picked, pick_sum, first_picks, random_picks from "
+                                    "{prefix}_cube_picks where id_cube = :id order by card_name");
+    query->bindValue(":id", cubeId);
+    if (!execSqlQuery(query)) {
+        return false;
+    }
+    stats.clear();
+    while (query->next()) {
+        DraftEngine::CardPickStat stat;
+        stat.name = query->value(0).toString();
+        stat.dealt = query->value(1).toInt();
+        stat.picked = query->value(2).toInt();
+        stat.pickSum = query->value(3).toInt();
+        stat.firstPicks = query->value(4).toInt();
+        stat.randomPicks = query->value(5).toInt();
+        stats.append(stat);
+    }
+    return true;
 }
 
 // Player-made rooms -------------------------------------------------------------

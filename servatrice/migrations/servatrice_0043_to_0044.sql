@@ -1,6 +1,6 @@
 -- Servatrice db migration from version 43 to version 44
 
--- Drafting: cubes players save on the server, and rooms players make.
+-- Drafting: cubes players save on the server, their pick history, and rooms players make.
 
 -- cubes players save for drafting (see Command_CubeSave)
 CREATE TABLE IF NOT EXISTS `cockatrice_cubes` (
@@ -14,11 +14,25 @@ CREATE TABLE IF NOT EXISTS `cockatrice_cubes` (
   `shared` tinyint(1) NOT NULL DEFAULT 1,
   `card_count` int(6) NOT NULL DEFAULT 0,
   `commander_count` int(6) NOT NULL DEFAULT 0,
+  `drafts` int(8) unsigned NOT NULL DEFAULT 0,
   `created` datetime NOT NULL,
   `updated` datetime NOT NULL,
   PRIMARY KEY (`id`),
   KEY `id_owner` (`id_owner`),
   FOREIGN KEY(`id_owner`) REFERENCES `cockatrice_users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
+
+-- pick history of saved cubes: each card's sums over the cube's finished drafts
+CREATE TABLE IF NOT EXISTS `cockatrice_cube_picks` (
+  `id_cube` int(7) unsigned NOT NULL,
+  `card_name` varchar(200) NOT NULL,
+  `dealt` int(8) unsigned NOT NULL DEFAULT 0,
+  `picked` int(8) unsigned NOT NULL DEFAULT 0,
+  `pick_sum` int(10) unsigned NOT NULL DEFAULT 0,
+  `first_picks` int(8) unsigned NOT NULL DEFAULT 0,
+  `random_picks` int(8) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id_cube`, `card_name`),
+  FOREIGN KEY(`id_cube`) REFERENCES `cockatrice_cubes`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
 
 -- rooms players made while the server ran (see Command_CreateRoom); the server

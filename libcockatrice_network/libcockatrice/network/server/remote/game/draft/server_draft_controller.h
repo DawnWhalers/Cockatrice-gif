@@ -114,9 +114,9 @@ private:
     QString message;
     QList<int> seatPlayerIds;
     QHash<int, QString> seatNames;
-    QHash<int, qint64> deadlines;      ///< per seat, when its clock runs out
-    QHash<int, qint64> pausedLeft;     ///< per seat, time left when the host paused
-    QSet<int> disconnected;            ///< seats seen without a connection at the last tick
+    QHash<int, qint64> deadlines;  ///< per seat, when its clock runs out
+    QHash<int, qint64> pausedLeft; ///< per seat, time left when the host paused
+    QSet<int> disconnected;        ///< seats seen without a connection at the last tick
     QHash<QString, QList<DraftCardData>> fetchedSets;
     int fetchesLeft = 0;
     quint64 attempt = 0; ///< increases with every start, so late answers to an old start are dropped
@@ -131,6 +131,8 @@ private:
     void buildSets();
     void beginPicking(const QList<DraftRound> &rounds);
     void afterPicks();
+    /** @brief Adds the finished draft to its saved cube's pick history. */
+    void recordPickHistory();
     void refreshClocks(int pickedBy = -1);
     int clockSecondsFor(int playerId) const;
     bool isConnected(int playerId) const;

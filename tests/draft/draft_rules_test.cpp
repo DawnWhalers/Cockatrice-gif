@@ -235,12 +235,8 @@ TEST(DraftPacks, TooSmallCubeIsRefused)
 TEST(DraftPacks, CommanderRoundComesFirst)
 {
     DraftPackBuilder builder(seeded(3));
-    DraftPackPlan plan{.seats = 4,
-                       .packCount = 3,
-                       .packSize = 15,
-                       .commanderPack = true,
-                       .commanderPackSize = 5,
-                       .commanderPicks = 2};
+    DraftPackPlan plan{
+        .seats = 4, .packCount = 3, .packSize = 15, .commanderPack = true, .commanderPackSize = 5, .commanderPicks = 2};
     QString error;
     const auto rounds = builder.buildCube(numberedCube(200, 20), plan, &error);
     ASSERT_TRUE(error.isEmpty()) << error.toStdString();
@@ -425,6 +421,86 @@ TEST(DraftPassing, RandomPickTakesFromTheHand)
     EXPECT_TRUE(std::any_of(pack.begin(), pack.end(), [&](const DraftCard &c) { return c.id == taken.id; }));
     EXPECT_EQ(engine.seatOf(2)->randomPicks, 1);
     EXPECT_EQ(engine.pickRandom(2, seeded(13)).id, 0u); // seat 2 now waits for seat 1
+}
+
+TEST(DraftPickHistory, SumsEachCardOverTheDraft)
+{
+    DraftPackBuilder builder(seeded(14));
+    QString error;
+    const auto rounds = builder.buildCube(numberedCube(40), {.seats = 2, .packCount = 1, .packSize = 10}, &error);
+    ASSERT_TRUE(error.isEmpty()) << error.toStdString();
+    DraftEngine engine;
+    engine.start({1, 2}, rounds);
+
+    // Seat 1 first-picks a card; seat 2's clock runs out on its first pick.
+    const DraftPack first = engine.packInHand(1);
+    ASSERT_EQ(engine.pick(1, first.at(3).id), DraftEngine::PickResult::Ok);
+    const DraftCard randomCard = engine.pickRandom(2, seeded(15));
+    ASSERT_NE(randomCard.id, 0u);
+    // Seat 2's next pack is seat 1's, one card short: its pick is the second of that pack.
+    const DraftPack second = engine.packInHand(2);
+    ASSERT_EQ(second.size(), 9);
+    ASSERT_EQ(engine.pick(2, second.at(0).id), DraftEngine::PickResult::Ok);
+    pickUntilDone(engine);
+    ASSERT_TRUE(engine.isFinished());
+
+    const auto stats = engine.pickStats();
+    EXPECT_EQ(stats.size(), 20); // every dealt card, each a different name
+    int dealt = 0;
+    int taken = 0;
+    for (const auto &stat : stats) {
+        dealt += stat.dealt;
+        taken += stat.picked + stat.randomPicks;
+        EXPECT_LE(stat.picked + stat.randomPicks, stat.dealt);
+    }
+    EXPECT_EQ(dealt, 20);
+    EXPECT_EQ(taken, 20);
+
+    const auto statOf = [&](const QString &name) {
+        for (const auto &stat : stats) {
+            if (stat.name == name) {
+                return stat;
+            }
+        }
+        return DraftEngine::CardPickStat{};
+    };
+    const auto firstPick = statOf(first.at(3).data.name);
+    EXPECT_EQ(firstPick.picked, 1);
+    EXPECT_EQ(firstPick.pickSum, 1);
+    EXPECT_EQ(firstPick.firstPicks, 1);
+    const auto timedOut = statOf(randomCard.data.name);
+    EXPECT_EQ(timedOut.randomPicks, 1);
+    EXPECT_EQ(timedOut.picked, 0);
+    const auto secondPick = statOf(second.at(0).data.name);
+    EXPECT_EQ(secondPick.pickSum, 2);
+    EXPECT_EQ(secondPick.firstPicks, 0);
+    EXPECT_EQ(engine.getPickLog().size(), 20);
+}
+
+TEST(DraftPickHistory, CommanderLeftoversCountAsDealtOnly)
+{
+    DraftPackBuilder builder(seeded(16));
+    QString error;
+    const auto rounds = builder.buildCube(numberedCube(60, 10),
+                                          {.seats = 2,
+                                           .packCount = 1,
+                                           .packSize = 10,
+                                           .commanderPack = true,
+                                           .commanderPackSize = 5,
+                                           .commanderPicks = 2},
+                                          &error);
+    ASSERT_TRUE(error.isEmpty()) << error.toStdString();
+    DraftEngine engine;
+    engine.start({1, 2}, rounds);
+    pickUntilDone(engine);
+    int dealt = 0;
+    int taken = 0;
+    for (const auto &stat : engine.pickStats()) {
+        dealt += stat.dealt;
+        taken += stat.picked + stat.randomPicks;
+    }
+    EXPECT_EQ(dealt, 2 * 5 + 2 * 10);
+    EXPECT_EQ(taken, 2 * 2 + 2 * 10); // six commanders were never taken
 }
 
 TEST(DraftRulesTest, BasicLands)

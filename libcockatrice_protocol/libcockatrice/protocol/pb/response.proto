@@ -95,6 +95,7 @@ message Response {
         CUBE_LIST = 1400;               // Response listing saved cubes
         CUBE = 1401;                    // Response with one cube and its card list
         CREATE_ROOM = 1402;             // Response with the id of a new room
+        CUBE_PICK_STATS = 1403;         // Response with a cube's pick history
     }
 
     required uint64 cmd_id = 1;              // Command ID that this response corresponds to
