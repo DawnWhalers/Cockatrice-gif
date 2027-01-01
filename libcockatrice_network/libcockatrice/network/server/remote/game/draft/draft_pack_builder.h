@@ -26,7 +26,7 @@ struct DraftPackPlan
     bool commanderPack = false;
     int commanderPackSize = 5;
     int commanderPicks = 2;
-    QStringList setCodes; ///< SETS mode: one code per pack, or one for all
+    QStringList setCodes{}; ///< SETS mode: one code per pack, or one for all
 };
 
 /**

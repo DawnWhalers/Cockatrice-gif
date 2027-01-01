@@ -447,8 +447,9 @@ TEST_F(DraftTable, ADroppedPlayerGetsAShortClock)
     ASSERT_EQ(startDraft(host), Response::RespOk);
     EXPECT_EQ(second.lastDraft.seconds_left(), -1);
 
-    participantOf(second)->setUserInterface(nullptr);
-    const int secondId = participantOf(second)->getPlayerId();
+    auto *dropped = participantOf(second);
+    const int secondId = dropped->getPlayerId();
+    dropped->setUserInterface(nullptr);
     draft()->tick();
     clockMs += 14000;
     draft()->tick();
@@ -478,6 +479,10 @@ TEST_F(DraftTable, OldClientsMayOnlyWatch)
     EXPECT_EQ(room.processJoinGameCommand(join, response, &old), Response::RespClientUpdateRequired);
     join.set_spectator(true);
     EXPECT_EQ(room.processJoinGameCommand(join, response, &old), Response::RespOk);
+    ASSERT_NE(participantOf(old), nullptr);
+    EXPECT_TRUE(participantOf(old)->isSpectator());
+    // "old" goes away with this test; the table outlives it in the fixture.
+    participantOf(old)->setUserInterface(nullptr);
     room.removeGame(game.get());
 }
 

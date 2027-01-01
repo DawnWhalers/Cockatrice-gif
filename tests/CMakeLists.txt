@@ -623,6 +623,7 @@ cockatrice_add_test(
   SOURCES
   ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/game_hosting/create_game_form_widget.cpp
   ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/game_hosting/game_creation_options.cpp
+  ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/game_hosting/draft_settings_widget.cpp
   create_game_form_widget_test.cpp
   LIBS
   libcockatrice_interfaces

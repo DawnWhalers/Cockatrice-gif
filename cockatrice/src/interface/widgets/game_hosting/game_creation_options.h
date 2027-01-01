@@ -41,7 +41,7 @@ struct GameCreationOptions
     QList<int> gameTypeIds;
     /// Whether the table drafts before the game; the settings are only sent when it does.
     bool draft = false;
-    ServerInfo_DraftSettings draftSettings;
+    ServerInfo_DraftSettings draftSettings{};
 
     /**
      * @brief Reads the remembered create-game settings.

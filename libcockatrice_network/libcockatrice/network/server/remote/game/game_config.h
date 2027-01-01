@@ -25,7 +25,7 @@ struct GameConfig
     bool shufflePlayers = false;
     /// Set for a draft table: players draft first, then build decks from their picks.
     bool isDraft = false;
-    ServerInfo_DraftSettings draft;
+    ServerInfo_DraftSettings draft{};
 };
 
 #endif
