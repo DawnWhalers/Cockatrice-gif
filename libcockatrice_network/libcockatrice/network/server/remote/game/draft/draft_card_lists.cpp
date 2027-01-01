@@ -144,6 +144,7 @@ DraftCubeList parseCubeCobraJson(const QByteArray &json, QString *error)
         }
         return result;
     }
+    result.name = document.object().value("name").toString().trimmed().left(60);
     const QJsonObject cards = document.object().value("cards").toObject();
     if (!cards.value("mainboard").isArray()) {
         if (error) {
@@ -171,6 +172,32 @@ DraftCubeList parseCubeCobraJson(const QByteArray &json, QString *error)
         *error = QStringLiteral("CubeCobra's cube is empty.");
     }
     return result;
+}
+
+QString cubeListToText(const DraftCubeList &cube)
+{
+    auto line = [](const DraftCardData &card) {
+        QString text = QStringLiteral("1 ") + card.name;
+        if (!card.setCode.isEmpty()) {
+            text += QStringLiteral(" (") + card.setCode.toUpper() + QStringLiteral(")");
+            if (!card.collectorNumber.isEmpty()) {
+                text += QStringLiteral(" ") + card.collectorNumber;
+            }
+        }
+        return text;
+    };
+    QStringList lines;
+    for (const auto &card : cube.main) {
+        lines.append(line(card));
+    }
+    if (!cube.commanders.isEmpty()) {
+        lines.append(QString());
+        lines.append(QStringLiteral("[Commanders]"));
+        for (const auto &card : cube.commanders) {
+            lines.append(line(card));
+        }
+    }
+    return lines.join(QStringLiteral("\n"));
 }
 
 ScryfallPage parseScryfallSearch(const QByteArray &json, QString *error)

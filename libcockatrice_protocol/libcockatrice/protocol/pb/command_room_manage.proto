@@ -1,0 +1,24 @@
+syntax = "proto2";
+import "session_commands.proto";
+import "serverinfo_gametype.proto";
+
+// Makes a new room that any player may join. The server keeps it until its
+// creator or a moderator deletes it. Answered with Response_CreateRoom.
+message Command_CreateRoom {
+    extend SessionCommand {
+        optional Command_CreateRoom ext = 1410;
+    }
+    optional string name = 1;
+    optional string description = 2;
+    // Game types offered in the room; the server numbers them itself.
+    repeated ServerInfo_GameType game_types = 3;
+}
+
+// Deletes a player-made room. Only its creator or a moderator may, and only
+// while no games are open in it and nobody else is in it.
+message Command_DeleteRoom {
+    extend SessionCommand {
+        optional Command_DeleteRoom ext = 1411;
+    }
+    optional sint32 room_id = 1;
+}

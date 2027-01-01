@@ -1,0 +1,44 @@
+syntax = "proto2";
+import "session_commands.proto";
+import "serverinfo_draft.proto";
+
+// Lists the player's own cubes and every shared cube, without card lists.
+message Command_CubeList {
+    extend SessionCommand {
+        optional Command_CubeList ext = 1400;
+    }
+}
+
+// Gets one cube with its card list.
+message Command_CubeGet {
+    extend SessionCommand {
+        optional Command_CubeGet ext = 1401;
+    }
+    optional uint32 cube_id = 1;
+}
+
+// Saves a cube. An id of 0 (or none) makes a new cube; any other id must be one
+// of the player's own cubes. Answered with Response_Cube.
+message Command_CubeSave {
+    extend SessionCommand {
+        optional Command_CubeSave ext = 1402;
+    }
+    optional ServerInfo_Cube cube = 1;
+}
+
+// Deletes one of the player's own cubes.
+message Command_CubeDelete {
+    extend SessionCommand {
+        optional Command_CubeDelete ext = 1403;
+    }
+    optional uint32 cube_id = 1;
+}
+
+// Fetches a cube from CubeCobra and answers with its name and card list,
+// without saving it. The client shows it to the player, who may then save it.
+message Command_CubeImport {
+    extend SessionCommand {
+        optional Command_CubeImport ext = 1404;
+    }
+    optional string cubecobra_id = 1;
+}

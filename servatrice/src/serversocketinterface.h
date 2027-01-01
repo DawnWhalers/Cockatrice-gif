@@ -98,6 +98,13 @@ class Command_RemoveUserAvatar;
 class Command_RemoveUserBanner;
 class Command_Report;
 class Command_ReportAddComment;
+class Command_CubeList;
+class Command_CubeGet;
+class Command_CubeSave;
+class Command_CubeDelete;
+class Command_CubeImport;
+class Command_CreateRoom;
+class Command_DeleteRoom;
 class Command_ReportAssign;
 class Command_ReportDetails;
 class Command_ReportList;
@@ -215,6 +222,13 @@ private:
     void onLogin(ResponseContainer &rc) override;
     Response::ResponseCode cmdReportDetails(const Command_ReportDetails &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdReportAddComment(const Command_ReportAddComment &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCubeList(const Command_CubeList &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCubeGet(const Command_CubeGet &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCubeSave(const Command_CubeSave &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCubeDelete(const Command_CubeDelete &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCubeImport(const Command_CubeImport &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdCreateRoom(const Command_CreateRoom &cmd, ResponseContainer &rc);
+    Response::ResponseCode cmdDeleteRoom(const Command_DeleteRoom &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdReplayDownloadByGameId(const Command_ReplayDownloadByGameId &cmd, ResponseContainer &rc);
     Response::ResponseCode cmdSubmitPasswordVerifier(const Command_SubmitPasswordVerifier &cmd, ResponseContainer &rc);
     Response::ResponseCode

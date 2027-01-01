@@ -38,6 +38,12 @@ DraftCubeList parseCubeText(const QString &text);
  */
 DraftCubeList parseCubeCobraJson(const QByteArray &json, QString *error);
 
+/**
+ * @brief Writes a cube as pasted-list text that parseCubeText reads back:
+ * one "1 Name (SET) number" line per card, then a [Commanders] section.
+ */
+QString cubeListToText(const DraftCubeList &cube);
+
 /** @brief One page of a Scryfall card search. */
 struct ScryfallPage
 {

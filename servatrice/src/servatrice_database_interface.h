@@ -23,7 +23,7 @@
 
 class QSqlQuery;
 
-#define DATABASE_SCHEMA_VERSION 43
+#define DATABASE_SCHEMA_VERSION 44
 
 class Servatrice;
 
@@ -170,6 +170,17 @@ public:
     bool getDeckShareItem(const QString &token, int itemId, QString &content) override;
     /** @brief Id and color identity of every deck file in a folder, for the share builder. */
     bool getDeckFilesInFolder(int folderId, int userId, QList<DeckFileListItem> &files) override;
+
+    bool getCube(int cubeId, int userId, bool allowShared, CubeRecord &cube) override;
+    bool listCubes(int userId, QList<CubeRecord> &cubes) override;
+    int countCubesOfUser(int userId) override;
+    int saveCube(int userId, const CubeRecord &cube) override;
+    bool deleteCube(int cubeId, int userId) override;
+
+    bool listPlayerRooms(QList<PlayerRoomRecord> &rooms) override;
+    int countPlayerRoomsOfUser(int userId) override;
+    int createPlayerRoom(int creatorId, const PlayerRoomRecord &room) override;
+    bool deletePlayerRoom(int id) override;
     QList<ReplayMatchRecord> getReplayList(int userId) override;
     ReplayAccessResult getReplayData(int replayId, int userId, QByteArray &data) override;
     ReplayWriteResult setReplayDoNotHide(int gameId, int userId, bool doNotHide) override;

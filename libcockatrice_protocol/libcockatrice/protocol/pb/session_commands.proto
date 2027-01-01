@@ -51,6 +51,13 @@ message SessionCommand {
         REPORT_MY_LIST = 1204;
         REPORT_ADD_COMMENT = 1205;
         REPORT_DETAILS = 1206;
+        CUBE_LIST = 1400;
+        CUBE_GET = 1401;
+        CUBE_SAVE = 1402;
+        CUBE_DELETE = 1403;
+        CUBE_IMPORT = 1404;
+        CREATE_ROOM = 1410;
+        DELETE_ROOM = 1411;
     }
     extensions 100 to max;
 }

@@ -15,6 +15,7 @@
 #include <QByteArray>
 #include <QMap>
 #include <QObject>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QtGlobal>
@@ -404,6 +405,84 @@ public:
         return false;
     }
     virtual bool getDeckFilesInFolder(int /* folderId */, int /* userId */, QList<DeckFileListItem> & /* files */)
+    {
+        return false;
+    }
+
+    /** @brief A cube saved on the server. */
+    struct CubeRecord
+    {
+        int id = 0;
+        int ownerId = 0;
+        QString ownerName;
+        QString name;
+        QString description;
+        QString cubeList;
+        QString cubeCobraId;
+        bool shared = true;
+        int cardCount = 0;
+        int commanderCount = 0;
+        qint64 updatedAt = 0;
+        // ServerInfo_DraftSettings::Format: REGULAR_CUBE (1) or COMMANDER_CUBE (2).
+        int format = 1;
+    };
+    /**
+     * @brief Reads one cube with its list. A cube that is not @p userId's is only
+     * found when @p allowShared and it is shared.
+     */
+    virtual bool getCube(int /* cubeId */, int /* userId */, bool /* allowShared */, CubeRecord & /* cube */)
+    {
+        return false;
+    }
+    /** @brief Lists @p userId's cubes and every shared cube, without their lists. */
+    virtual bool listCubes(int /* userId */, QList<CubeRecord> & /* cubes */)
+    {
+        return false;
+    }
+    /** @brief How many cubes @p userId has saved, or -1 on error. */
+    virtual int countCubesOfUser(int /* userId */)
+    {
+        return -1;
+    }
+    /**
+     * @brief Saves a cube. @p cube.id 0 makes a new one; any other id must be @p userId's.
+     * @return the cube's id, 0 when the id is not the user's, or -1 on error.
+     */
+    virtual int saveCube(int /* userId */, const CubeRecord & /* cube */)
+    {
+        return -1;
+    }
+    /** @brief Deletes one of @p userId's cubes. */
+    virtual bool deleteCube(int /* cubeId */, int /* userId */)
+    {
+        return false;
+    }
+
+    /** @brief A room a player made, kept across restarts. */
+    struct PlayerRoomRecord
+    {
+        int id = 0;
+        QString name;
+        QString description;
+        QString creatorName;
+        // Game type names and their ServerInfo_DraftSettings::Format (0 for ordinary games).
+        QList<QPair<QString, int>> gameTypes;
+    };
+    virtual bool listPlayerRooms(QList<PlayerRoomRecord> & /* rooms */)
+    {
+        return false;
+    }
+    /** @brief How many rooms @p userId has made, or -1 on error. */
+    virtual int countPlayerRoomsOfUser(int /* userId */)
+    {
+        return -1;
+    }
+    /** @brief Stores a new room and returns its database id, or -1 on error (a taken name, say). */
+    virtual int createPlayerRoom(int /* creatorId */, const PlayerRoomRecord & /* room */)
+    {
+        return -1;
+    }
+    virtual bool deletePlayerRoom(int /* id */)
     {
         return false;
     }

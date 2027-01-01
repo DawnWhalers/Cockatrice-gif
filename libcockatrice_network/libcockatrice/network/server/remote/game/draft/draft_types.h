@@ -3,6 +3,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <functional>
 
 /**
@@ -39,6 +40,7 @@ struct DraftCubeList
     QList<DraftCardData> main;
     QList<DraftCardData> commanders;
     QStringList errors; ///< lines that could not be read, as "line N: text"
+    QString name{};     ///< the cube's own name, when its source has one (CubeCobra)
 };
 
 #endif

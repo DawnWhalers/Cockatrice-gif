@@ -1191,10 +1191,42 @@ Server_ProtocolHandler::cmdCreateGame(const Command_CreateGame &cmd, Server_Room
                       .startingLifeTotal = startingLifeTotal,
                       .shareDecklistsOnLoad = shareDecklistsOnLoad,
                       .shufflePlayers = shufflePlayers};
-    if (cmd.has_draft()) {
+    // A game is a draft table when its game type is a draft type (the Draft and Cube
+    // rooms offer these). Those need draft settings; other game types refuse them.
+    int draftFormat = 0;
+    int draftTypeCount = 0;
+    for (int gameTypeId : gameTypes) {
+        const int format = room->getGameTypeDraftFormat(gameTypeId);
+        if (format != 0) {
+            draftFormat = format;
+            ++draftTypeCount;
+        }
+    }
+    if (draftTypeCount > 1 || (draftTypeCount == 0 && cmd.has_draft())) {
+        return Response::RespContextError;
+    }
+    if (draftTypeCount == 1) {
+        if (!hasClientFeature(QStringLiteral("draft_v1"))) {
+            return Response::RespClientUpdateRequired;
+        }
+        if (!cmd.has_draft()) {
+            return Response::RespContextError;
+        }
+        ServerInfo_DraftSettings settings = cmd.draft();
+        const auto format = static_cast<ServerInfo_DraftSettings::Format>(draftFormat);
+        settings.set_format(format);
+        const bool cubeFormat =
+            format == ServerInfo_DraftSettings::REGULAR_CUBE || format == ServerInfo_DraftSettings::COMMANDER_CUBE;
+        settings.set_mode(cubeFormat ? ServerInfo_DraftSettings::CUBE : ServerInfo_DraftSettings::SETS);
+        if (settings.cube_id() != 0) {
+            const Response::ResponseCode cubeResult = loadSavedCube(settings);
+            if (cubeResult != Response::RespOk) {
+                return cubeResult;
+            }
+        }
         // A draft seats 1 to 8 players; the host plays too, never as a spectator.
         config.isDraft = true;
-        config.draft = cmd.draft();
+        config.draft = settings;
         config.maxPlayers = std::max(1, std::min(config.maxPlayers, 8));
         asSpectator = false;
     }
@@ -1205,6 +1237,22 @@ Server_ProtocolHandler::cmdCreateGame(const Command_CreateGame &cmd, Server_Room
     game->addPlayer(this, rc, roleInfo, false);
     room->addGame(game);
 
+    return Response::RespOk;
+}
+
+Response::ResponseCode Server_ProtocolHandler::loadSavedCube(ServerInfo_DraftSettings &settings)
+{
+    Server_DatabaseInterface::CubeRecord cube;
+    if (!databaseInterface->getCube(static_cast<int>(settings.cube_id()), userInfo->id(), true, cube)) {
+        return Response::RespNameNotFound;
+    }
+    settings.set_cube_name(cube.name.toStdString());
+    settings.set_cube_list(cube.cubeList.toStdString());
+    if (cube.cubeList.trimmed().isEmpty()) {
+        settings.set_cubecobra_id(cube.cubeCobraId.toStdString());
+    } else {
+        settings.clear_cubecobra_id();
+    }
     return Response::RespOk;
 }
 

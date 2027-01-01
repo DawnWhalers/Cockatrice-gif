@@ -15,6 +15,7 @@
 #include <libcockatrice/utility/monotonic_clock.h>
 #include <qtmetamacros.h>
 
+class ServerInfo_DraftSettings;
 class Server_DatabaseInterface;
 class Server_Room;
 class ServerMessage;
@@ -137,6 +138,8 @@ private:
     Response::ResponseCode
     cmdRoomChannelSay(const Command_RoomChannelSay &cmd, Server_Room *room, ResponseContainer &rc);
     Response::ResponseCode cmdCreateGame(const Command_CreateGame &cmd, Server_Room *room, ResponseContainer &rc);
+    // Fills in the list and name of a cube saved on the server (settings.cube_id).
+    Response::ResponseCode loadSavedCube(ServerInfo_DraftSettings &settings);
     Response::ResponseCode cmdJoinGame(const Command_JoinGame &cmd, Server_Room *room, ResponseContainer &rc);
 
     Response::ResponseCode processSessionCommandContainer(const CommandContainer &cont, ResponseContainer &rc);

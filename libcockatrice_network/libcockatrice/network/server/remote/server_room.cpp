@@ -4,6 +4,7 @@
 #include "libcockatrice/protocol/pb/response.pb.h"
 #include "libcockatrice/protocol/pb/room_event.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_game.pb.h"
+#include "libcockatrice/protocol/pb/serverinfo_draft.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_gametype.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_user.pb.h"
 #include "server.h"
@@ -158,7 +159,15 @@ const ServerInfo_Room &Server_Room::getInfo(ServerInfo_Room &result,
             ServerInfo_GameType *gameTypeInfo = result.add_gametype_list();
             gameTypeInfo->set_game_type_id(i);
             gameTypeInfo->set_description(gameTypes[i].toStdString());
+            const int draftFormat = getGameTypeDraftFormat(i);
+            if (draftFormat != 0 && ServerInfo_DraftSettings::Format_IsValid(draftFormat)) {
+                gameTypeInfo->set_draft_format(static_cast<ServerInfo_DraftSettings::Format>(draftFormat));
+            }
         }
+    }
+    if (playerMade) {
+        result.set_player_made(true);
+        result.set_creator_name(creatorName.toStdString());
     }
 
     for (const ServerInfo_RoomChannel &channel : channels) {
@@ -169,6 +178,26 @@ const ServerInfo_Room &Server_Room::getInfo(ServerInfo_Room &result,
     }
 
     return result;
+}
+
+bool Server_Room::isEmptyExcept(const QString &exceptUser) const
+{
+    {
+        QReadLocker locker(&gamesLock);
+        if (!games.isEmpty() || !externalGames.isEmpty()) {
+            return false;
+        }
+    }
+    QReadLocker locker(&usersLock);
+    if (!externalUsers.isEmpty()) {
+        return false;
+    }
+    for (auto it = users.constBegin(); it != users.constEnd(); ++it) {
+        if (it.key() != exceptUser) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool Server_Room::isMainChannel(const QString &channelId)
