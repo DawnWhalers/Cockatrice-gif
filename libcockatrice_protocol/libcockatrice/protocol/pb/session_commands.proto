@@ -56,6 +56,7 @@ message SessionCommand {
         CUBE_SAVE = 1402;
         CUBE_DELETE = 1403;
         CUBE_IMPORT = 1404;
+        CUBE_PICK_STATS = 1405;
         CREATE_ROOM = 1410;
         DELETE_ROOM = 1411;
     }

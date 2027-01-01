@@ -13,6 +13,7 @@
 #include <libcockatrice/utility/macros.h>
 #include <qtmetamacros.h>
 
+class AbstractClient;
 class DraftSettingsWidget;
 class QCheckBox;
 class QLineEdit;
@@ -44,13 +45,26 @@ public:
     /** @brief Why the form cannot create the game yet, or empty when it can. */
     [[nodiscard]] QString problem() const;
     void setRememberSettingsChecked(bool checked);
+    /**
+     * @brief The draft format of each draft game type of the room, by game type id.
+     *
+     * Picking one of these game types shows the draft settings, fixed to that format.
+     */
+    void setGameTypeDraftFormats(const QMap<int, int> &formats);
+    /** @brief Lets the host pick cubes saved on the server. */
+    void setClient(AbstractClient *client);
 
 private slots:
     void spectatorsAllowedChanged(QT_STATE_CHANGED_T state);
-    void draftEnabledChanged(bool enabled);
+    void gameTypeChanged();
 
 private:
     bool registeredUser;
+    QMap<int, int> draftFormats;
+    /** Whether the table drafts: a draft game type is picked, or the game shown is a draft. */
+    bool draftActive = false;
+    [[nodiscard]] int selectedDraftFormat() const;
+    void applyDraftLimits(bool draft);
     QMap<int, QRadioButton *> gameTypeCheckBoxes;
 
     QLineEdit *descriptionEdit;

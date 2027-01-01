@@ -130,3 +130,24 @@ int main(int argc, char **argv)
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+TEST(CreateGameFormWidget, DraftGameTypesTurnOnTheDraftSettings)
+{
+    CreateGameFormWidget form(gameTypes, true, false);
+    // Game type 1 is a cube game type (REGULAR_CUBE = 1); 2 is a plain game type.
+    form.setGameTypeDraftFormats({{1, 1}});
+
+    GameCreationOptions plain;
+    plain.gameTypeIds = {2};
+    form.setOptions(plain);
+    EXPECT_FALSE(form.options().draft);
+
+    GameCreationOptions cube;
+    cube.gameTypeIds = {1};
+    form.setOptions(cube);
+    const GameCreationOptions options = form.options();
+    EXPECT_TRUE(options.draft);
+    EXPECT_EQ(options.draftSettings.format(), ServerInfo_DraftSettings::REGULAR_CUBE);
+    EXPECT_EQ(options.draftSettings.mode(), ServerInfo_DraftSettings::CUBE);
+    EXPECT_LE(options.maxPlayers, 8);
+}

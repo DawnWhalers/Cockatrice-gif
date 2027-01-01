@@ -1,13 +1,17 @@
 #include "tab_server.h"
 
+#include "../dialogs/dlg_create_room.h"
+#include "../dialogs/dlg_cubes.h"
 #include "libcockatrice/protocol/pb/response.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_room.pb.h"
+#include "tab_room.h"
 #include "tab_supervisor.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QMap>
 #include <QMessageBox>
+#include <QPointer>
 #include <QPushButton>
 #include <QSharedPointer>
 #include <QTextBrowser>
@@ -16,15 +20,17 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <libcockatrice/network/client/abstract/abstract_client.h>
+#include <libcockatrice/protocol/pb/command_room_manage.pb.h>
 #include <libcockatrice/protocol/pb/event_list_rooms.pb.h>
 #include <libcockatrice/protocol/pb/event_server_message.pb.h>
+#include <libcockatrice/protocol/pb/response_create_room.pb.h>
 #include <libcockatrice/protocol/pb/response_join_room.pb.h>
 #include <libcockatrice/protocol/pb/room_commands.pb.h>
+#include <libcockatrice/protocol/pb/serverinfo_gametype.pb.h>
+#include <libcockatrice/protocol/pb/serverinfo_user.pb.h>
 #include <libcockatrice/protocol/pb/session_commands.pb.h>
 #include <libcockatrice/protocol/pending_command.h>
 #include <qnamespace.h>
-
-class TabRoom;
 
 RoomSelector::RoomSelector(AbstractClient *_client, QWidget *parent) : QGroupBox(parent), client(_client)
 {
@@ -39,7 +45,17 @@ RoomSelector::RoomSelector(AbstractClient *_client, QWidget *parent) : QGroupBox
 
     joinButton = new QPushButton;
     connect(joinButton, &QPushButton::clicked, this, &RoomSelector::joinClicked);
+    createButton = new QPushButton;
+    connect(createButton, &QPushButton::clicked, this, &RoomSelector::createClicked);
+    deleteButton = new QPushButton;
+    deleteButton->setEnabled(false);
+    connect(deleteButton, &QPushButton::clicked, this, &RoomSelector::deleteClicked);
+    cubesButton = new QPushButton;
+    connect(cubesButton, &QPushButton::clicked, this, &RoomSelector::cubesClicked);
     QHBoxLayout *buttonLayout = new QHBoxLayout;
+    buttonLayout->addWidget(createButton);
+    buttonLayout->addWidget(deleteButton);
+    buttonLayout->addWidget(cubesButton);
     buttonLayout->addStretch();
     buttonLayout->addWidget(joinButton);
     QVBoxLayout *vbox = new QVBoxLayout;
@@ -51,6 +67,7 @@ RoomSelector::RoomSelector(AbstractClient *_client, QWidget *parent) : QGroupBox
 
     connect(client, &AbstractClient::listRoomsEventReceived, this, &RoomSelector::processListRoomsEvent);
     connect(roomList, &QTreeWidget::activated, this, &RoomSelector::joinClicked);
+    connect(roomList, &QTreeWidget::currentItemChanged, this, &RoomSelector::updateButtons);
     client->sendCommand(client->prepareSessionCommand(Command_ListRooms()));
 }
 
@@ -58,6 +75,11 @@ void RoomSelector::retranslateUi()
 {
     setTitle(tr("Rooms"));
     joinButton->setText(tr("Joi&n"));
+    createButton->setText(tr("&Make a room..."));
+    createButton->setToolTip(tr("Make a room for your group. Anyone on the server can join it."));
+    deleteButton->setText(tr("&Delete room"));
+    cubesButton->setText(tr("&Cubes..."));
+    cubesButton->setToolTip(tr("Your saved cubes, the cubes others share, and charts for each."));
 
     QTreeWidgetItem *header = roomList->headerItem();
     header->setText(0, tr("Room"));
@@ -70,44 +92,65 @@ void RoomSelector::retranslateUi()
     header->setTextAlignment(4, Qt::AlignRight);
 }
 
+void RoomSelector::updateItem(QTreeWidgetItem *twi, const ServerInfo_Room &room)
+{
+    if (room.has_name()) {
+        twi->setData(0, Qt::DisplayRole, QString::fromStdString(room.name()));
+    }
+    if (room.has_player_made()) {
+        twi->setData(0, Qt::UserRole + 1, room.player_made());
+    }
+    if (room.has_creator_name()) {
+        twi->setData(0, Qt::UserRole + 2, QString::fromStdString(room.creator_name()));
+    }
+    if (room.has_description()) {
+        twi->setData(1, Qt::UserRole, QString::fromStdString(room.description()));
+    }
+    if (room.has_description() || room.has_creator_name()) {
+        QString description = twi->data(1, Qt::UserRole).toString();
+        const QString creator = twi->data(0, Qt::UserRole + 2).toString();
+        if (twi->data(0, Qt::UserRole + 1).toBool() && !creator.isEmpty()) {
+            description =
+                description.isEmpty() ? tr("Made by %1").arg(creator) : tr("%1 (made by %2)").arg(description, creator);
+        }
+        twi->setData(1, Qt::DisplayRole, description);
+    }
+    if (room.has_permissionlevel()) {
+        twi->setData(2, Qt::DisplayRole, getRoomPermissionDisplay(room));
+    }
+    if (room.has_player_count()) {
+        twi->setData(3, Qt::DisplayRole, room.player_count());
+    }
+    if (room.has_game_count()) {
+        twi->setData(4, Qt::DisplayRole, room.game_count());
+    }
+}
+
 void RoomSelector::processListRoomsEvent(const Event_ListRooms &event)
 {
     const int roomListSize = event.room_list_size();
     for (int i = 0; i < roomListSize; ++i) {
         const ServerInfo_Room &room = event.room_list(i);
 
+        QTreeWidgetItem *existing = nullptr;
         for (int j = 0; j < roomList->topLevelItemCount(); ++j) {
             QTreeWidgetItem *twi = roomList->topLevelItem(j);
             if (twi->data(0, Qt::UserRole).toInt() == room.room_id()) {
-                if (room.has_name()) {
-                    twi->setData(0, Qt::DisplayRole, QString::fromStdString(room.name()));
-                }
-                if (room.has_description()) {
-                    twi->setData(1, Qt::DisplayRole, QString::fromStdString(room.description()));
-                }
-                if (room.has_permissionlevel()) {
-                    twi->setData(2, Qt::DisplayRole, getRoomPermissionDisplay(room));
-                }
-                if (room.has_player_count()) {
-                    twi->setData(3, Qt::DisplayRole, room.player_count());
-                }
-                if (room.has_game_count()) {
-                    twi->setData(4, Qt::DisplayRole, room.game_count());
-                }
-                return;
+                existing = twi;
+                break;
             }
+        }
+        if (room.removed()) {
+            delete existing;
+            continue;
+        }
+        if (existing != nullptr) {
+            updateItem(existing, room);
+            continue;
         }
         QTreeWidgetItem *twi = new QTreeWidgetItem;
         twi->setData(0, Qt::UserRole, room.room_id());
-        if (room.has_name()) {
-            twi->setData(0, Qt::DisplayRole, QString::fromStdString(room.name()));
-        }
-        if (room.has_description()) {
-            twi->setData(1, Qt::DisplayRole, QString::fromStdString(room.description()));
-        }
-        if (room.has_permissionlevel()) {
-            twi->setData(2, Qt::DisplayRole, getRoomPermissionDisplay(room));
-        }
+        updateItem(twi, room);
         twi->setData(3, Qt::DisplayRole, room.player_count());
         twi->setData(4, Qt::DisplayRole, room.game_count());
         twi->setTextAlignment(2, Qt::AlignRight);
@@ -121,6 +164,115 @@ void RoomSelector::processListRoomsEvent(const Event_ListRooms &event)
             }
         }
     }
+    updateButtons();
+}
+
+void RoomSelector::setCurrentUser(const QString &name, bool isModerator, bool isRegistered)
+{
+    currentUserName = name;
+    currentUserIsModerator = isModerator;
+    currentUserIsRegistered = isRegistered;
+    updateButtons();
+}
+
+bool RoomSelector::canDelete(QTreeWidgetItem *twi) const
+{
+    if (twi == nullptr || !twi->data(0, Qt::UserRole + 1).toBool()) {
+        return false;
+    }
+    return currentUserIsModerator ||
+           (!currentUserName.isEmpty() && twi->data(0, Qt::UserRole + 2).toString() == currentUserName);
+}
+
+void RoomSelector::updateButtons()
+{
+    createButton->setEnabled(currentUserIsRegistered);
+    cubesButton->setEnabled(currentUserIsRegistered);
+    deleteButton->setEnabled(canDelete(roomList->currentItem()));
+}
+
+void RoomSelector::cubesClicked()
+{
+    auto *dialog = new DlgCubes(client, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->show();
+}
+
+void RoomSelector::createClicked()
+{
+    auto *dialog = new DlgCreateRoom(this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &DlgCreateRoom::createRequested, this, [this, dialog]() {
+        Command_CreateRoom cmd;
+        cmd.set_name(dialog->roomName().toStdString());
+        cmd.set_description(dialog->roomDescription().toStdString());
+        for (const auto &type : dialog->chosenGameTypes()) {
+            ServerInfo_GameType *info = cmd.add_game_types();
+            info->set_description(type.name.toStdString());
+            if (type.draftFormat != 0) {
+                info->set_draft_format(static_cast<ServerInfo_DraftSettings::Format>(type.draftFormat));
+            }
+        }
+        PendingCommand *pend = client->prepareSessionCommand(cmd);
+        QPointer<DlgCreateRoom> guard(dialog);
+        connect(pend, &PendingCommand::finished, this,
+                [this, guard](const Response &r, const CommandContainer &, const QVariant &) {
+                    if (guard.isNull()) {
+                        return;
+                    }
+                    if (r.response_code() == Response::RespOk) {
+                        const int roomId = r.GetExtension(Response_CreateRoom::ext).room_id();
+                        guard->accept();
+                        emit joinRoomRequest(roomId, true);
+                        return;
+                    }
+                    QString error = QString::fromStdString(r.GetExtension(Response_CreateRoom::ext).error());
+                    if (error.isEmpty()) {
+                        error = tr("The server didn't make the room (error %1).").arg(r.response_code());
+                    }
+                    guard->showError(error);
+                });
+        client->sendCommand(pend);
+    });
+    dialog->show();
+}
+
+void RoomSelector::deleteClicked()
+{
+    QTreeWidgetItem *twi = roomList->currentItem();
+    if (!canDelete(twi)) {
+        return;
+    }
+    const int roomId = twi->data(0, Qt::UserRole).toInt();
+    const QString name = twi->data(0, Qt::DisplayRole).toString();
+    if (roomOpenCheck && roomOpenCheck(roomId)) {
+        QMessageBox::information(this, tr("Delete room"), tr("Leave %1 first, then delete it.").arg(name));
+        return;
+    }
+    if (QMessageBox::question(this, tr("Delete room"), tr("Delete the room %1? This can't be undone.").arg(name)) !=
+        QMessageBox::Yes) {
+        return;
+    }
+    Command_DeleteRoom cmd;
+    cmd.set_room_id(roomId);
+    PendingCommand *pend = client->prepareSessionCommand(cmd);
+    connect(pend, &PendingCommand::finished, this,
+            [this, name](const Response &r, const CommandContainer &, const QVariant &) {
+                switch (r.response_code()) {
+                    case Response::RespOk:
+                        return;
+                    case Response::RespContextError:
+                        QMessageBox::warning(
+                            this, tr("Delete room"),
+                            tr("%1 still has players or games in it, so it can't be deleted yet.").arg(name));
+                        return;
+                    default:
+                        QMessageBox::warning(
+                            this, tr("Delete room"),
+                            tr("The server didn't delete %1 (error %2).").arg(name).arg(r.response_code()));
+                }
+            });
+    client->sendCommand(pend);
 }
 
 QString RoomSelector::getRoomPermissionDisplay(const ServerInfo_Room &room)
@@ -162,6 +314,12 @@ TabServer::TabServer(TabSupervisor *_tabSupervisor, AbstractClient *_client) : T
     serverInfoBox->setOpenExternalLinks(true);
 
     connect(roomSelector, &RoomSelector::joinRoomRequest, this, &TabServer::joinRoom);
+    roomSelector->setRoomOpenCheck([this](int roomId) { return tabSupervisor->getRoomTabs().contains(roomId); });
+    if (const ServerInfo_User *user = tabSupervisor->getUserInfo()) {
+        roomSelector->setCurrentUser(QString::fromStdString(user->name()),
+                                     user->user_level() & ServerInfo_User::IsModerator,
+                                     user->user_level() & ServerInfo_User::IsRegistered);
+    }
 
     connect(client, &AbstractClient::serverMessageEventReceived, this, &TabServer::processServerMessageEvent);
 

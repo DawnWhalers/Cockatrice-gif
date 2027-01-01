@@ -20,12 +20,12 @@
 
 #include "serversocketinterface.h"
 
+#include "avatar_rules.h"
 #include "deck_tag_serialization.h"
 #include "display_name_rules.h"
-#include "avatar_rules.h"
-#include "libcockatrice/protocol/ai_agent_tag.h"
 #include "email_parser.h"
 #include "forwarded_address.h"
+#include "libcockatrice/protocol/ai_agent_tag.h"
 #include "libcockatrice/protocol/pb/admin_commands.pb.h"
 #include "libcockatrice/protocol/pb/developer_commands.pb.h"
 #include "libcockatrice/protocol/pb/moderator_commands.pb.h"
@@ -68,16 +68,20 @@
 #include <QRandomGenerator>
 #include <QReadLocker>
 #include <QReadWriteLock>
+#include <QRegularExpression>
 #include <QSharedPointer>
 #include <QSqlError>
 #include <QString>
 #include <QStringLiteral>
 #include <QTextStream>
+#include <QThread>
 #include <QUuid>
 #include <QVariant>
 #include <QtGlobal>
 #include <algorithm>
 #include <exception>
+#include <game/draft/draft_card_lists.h>
+#include <game/draft/server_draft_card_source.h>
 #include <google/protobuf/descriptor.h>
 #include <google/protobuf/repeated_ptr_field.h>
 #include <google/protobuf/stubs/common.h>
@@ -86,6 +90,7 @@
 #include <iostream>
 #include <libcockatrice/deck_list/deck_list.h>
 #include <libcockatrice/protocol/get_pb_extension.h>
+#include <libcockatrice/protocol/pb/command_cube.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_del.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_del_dir.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_download.pb.h>
@@ -95,16 +100,7 @@
 #include <libcockatrice/protocol/pb/command_deck_list_other_user.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_new_dir.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_set_visibility.pb.h>
-#include <libcockatrice/protocol/pb/command_cube.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_share_create.pb.h>
-#include <libcockatrice/protocol/pb/command_room_manage.pb.h>
-#include <libcockatrice/protocol/pb/response_create_room.pb.h>
-#include <libcockatrice/protocol/pb/response_cube.pb.h>
-#include <libcockatrice/protocol/pb/serverinfo_gametype.pb.h>
-#include <game/draft/draft_card_lists.h>
-#include <game/draft/server_draft_card_source.h>
-#include <QRegularExpression>
-#include <QThread>
 #include <libcockatrice/protocol/pb/command_deck_share_download.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_share_list.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_share_list_mine.pb.h>
@@ -130,6 +126,7 @@
 #include <libcockatrice/protocol/pb/command_report_resolve.pb.h>
 #include <libcockatrice/protocol/pb/command_report_stats.pb.h>
 #include <libcockatrice/protocol/pb/command_report_user_info.pb.h>
+#include <libcockatrice/protocol/pb/command_room_manage.pb.h>
 #include <libcockatrice/protocol/pb/commands.pb.h>
 #include <libcockatrice/protocol/pb/event_add_to_list.pb.h>
 #include <libcockatrice/protocol/pb/event_connection_closed.pb.h>
@@ -141,6 +138,8 @@
 #include <libcockatrice/protocol/pb/response_ban_history.pb.h>
 #include <libcockatrice/protocol/pb/response_card_art_rule_entry.pb.h>
 #include <libcockatrice/protocol/pb/response_clear_blacklisted_banners.pb.h>
+#include <libcockatrice/protocol/pb/response_create_room.pb.h>
+#include <libcockatrice/protocol/pb/response_cube.pb.h>
 #include <libcockatrice/protocol/pb/response_deck_download.pb.h>
 #include <libcockatrice/protocol/pb/response_deck_history_list.pb.h>
 #include <libcockatrice/protocol/pb/response_deck_list.pb.h>
@@ -177,6 +176,7 @@
 #include <libcockatrice/protocol/pb/serverinfo_ban.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_chat_message.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_deckstorage.pb.h>
+#include <libcockatrice/protocol/pb/serverinfo_gametype.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_moderator_login.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_replay.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_user.pb.h>
@@ -457,6 +457,8 @@ Response::ResponseCode AbstractServerSocketInterface::processExtendedSessionComm
             return cmdCubeDelete(cmd.GetExtension(Command_CubeDelete::ext), rc);
         case SessionCommand::CUBE_IMPORT:
             return cmdCubeImport(cmd.GetExtension(Command_CubeImport::ext), rc);
+        case SessionCommand::CUBE_PICK_STATS:
+            return cmdCubePickStats(cmd.GetExtension(Command_CubePickStats::ext), rc);
         case SessionCommand::CREATE_ROOM:
             return cmdCreateRoom(cmd.GetExtension(Command_CreateRoom::ext), rc);
         case SessionCommand::DELETE_ROOM:
@@ -2964,9 +2966,9 @@ Response::ResponseCode AbstractServerSocketInterface::cmdRegisterAccount(const C
     }
 
     bool requireEmailActivation = settingsCache->value("registration/requireemailactivation", true).toBool();
-    bool regSucceeded = databaseInterface->registerUser(userName, realName, password, passwordNeedsHash,
-                                                        parsedEmailAddress, country, displayName,
-                                                        !requireEmailActivation);
+    bool regSucceeded =
+        databaseInterface->registerUser(userName, realName, password, passwordNeedsHash, parsedEmailAddress, country,
+                                        displayName, !requireEmailActivation);
 
     if (regSucceeded) {
         qCDebug(AbstractServerSocketInterfaceLog) << "Accepted register command for user:" << userName;
@@ -4374,10 +4376,12 @@ Response::ResponseCode AbstractServerSocketInterface::cmdCubeSave(const Command_
     cube.name = QString::fromStdString(in.name()).simplified();
     cube.description = QString::fromStdString(in.description()).trimmed();
     cube.cubeList = QString::fromStdString(in.cube_list());
-    cube.cubeCobraId = in.cubecobra_id().empty() ? QString() : DraftCardLists::cubeCobraIdFromInput(QString::fromStdString(in.cubecobra_id()));
+    cube.cubeCobraId = in.cubecobra_id().empty()
+                           ? QString()
+                           : DraftCardLists::cubeCobraIdFromInput(QString::fromStdString(in.cubecobra_id()));
     cube.shared = in.shared();
     cube.format = in.format() == ServerInfo_DraftSettings::COMMANDER_CUBE ? ServerInfo_DraftSettings::COMMANDER_CUBE
-                                                                         : ServerInfo_DraftSettings::REGULAR_CUBE;
+                                                                          : ServerInfo_DraftSettings::REGULAR_CUBE;
 
     if (cube.name.isEmpty() || cube.name.size() > 60) {
         return cubeError(rc, QStringLiteral("Give the cube a name of up to 60 characters."));
@@ -4396,8 +4400,8 @@ Response::ResponseCode AbstractServerSocketInterface::cmdCubeSave(const Command_
     }
     const DraftCubeList parsed = DraftCardLists::parseCubeText(cube.cubeList);
     if (!parsed.errors.isEmpty()) {
-        return cubeError(rc, QStringLiteral("Some lines couldn't be read: %1")
-                                 .arg(QStringList(parsed.errors.mid(0, 3)).join("; ")));
+        return cubeError(
+            rc, QStringLiteral("Some lines couldn't be read: %1").arg(QStringList(parsed.errors.mid(0, 3)).join("; ")));
     }
     if (parsed.main.isEmpty()) {
         return cubeError(rc, QStringLiteral("The list has no cards."));
@@ -4415,8 +4419,8 @@ Response::ResponseCode AbstractServerSocketInterface::cmdCubeSave(const Command_
             return Response::RespInternalError;
         }
         if (count >= MaxCubesPerUser) {
-            return cubeError(rc, QStringLiteral("You can keep up to %1 cubes. Delete one to save another.")
-                                     .arg(MaxCubesPerUser));
+            return cubeError(
+                rc, QStringLiteral("You can keep up to %1 cubes. Delete one to save another.").arg(MaxCubesPerUser));
         }
     }
     const int savedId = databaseInterface->saveCube(userInfo->id(), cube);
@@ -4449,6 +4453,39 @@ Response::ResponseCode AbstractServerSocketInterface::cmdCubeDelete(const Comman
     return Response::RespOk;
 }
 
+Response::ResponseCode AbstractServerSocketInterface::cmdCubePickStats(const Command_CubePickStats &cmd,
+                                                                       ResponseContainer &rc)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    databaseInterface->checkSql();
+    // Anyone who may see the cube may see how it drafts.
+    Server_DatabaseInterface::CubeRecord cube;
+    if (!databaseInterface->getCube(static_cast<int>(cmd.cube_id()), userInfo->id(), true, cube)) {
+        return Response::RespNameNotFound;
+    }
+    int drafts = 0;
+    QList<DraftEngine::CardPickStat> stats;
+    if (!databaseInterface->getCubePickStats(cube.id, drafts, stats)) {
+        return Response::RespInternalError;
+    }
+    auto *re = new Response_CubePickStats;
+    re->set_cube_id(static_cast<quint32>(cube.id));
+    re->set_drafts(static_cast<quint32>(drafts));
+    for (const auto &stat : stats) {
+        ServerInfo_CubeCardPicks *card = re->add_cards();
+        card->set_name(stat.name.toStdString());
+        card->set_dealt(static_cast<quint32>(stat.dealt));
+        card->set_picked(static_cast<quint32>(stat.picked));
+        card->set_pick_sum(static_cast<quint32>(stat.pickSum));
+        card->set_first_picks(static_cast<quint32>(stat.firstPicks));
+        card->set_random_picks(static_cast<quint32>(stat.randomPicks));
+    }
+    rc.setResponseExtension(re);
+    return Response::RespOk;
+}
+
 Response::ResponseCode AbstractServerSocketInterface::cmdCubeImport(const Command_CubeImport &cmd,
                                                                     ResponseContainer &rc)
 {
@@ -4464,28 +4501,29 @@ Response::ResponseCode AbstractServerSocketInterface::cmdCubeImport(const Comman
         return cubeError(rc, QStringLiteral("This server can't reach CubeCobra."));
     }
     const int cmdId = rc.getCmdId();
-    source->fetchCubeCobra(cubeCobraId, this, [this, cmdId, cubeCobraId](const DraftCubeList &list, const QString &error) {
-        ResponseContainer later(cmdId);
-        auto *re = new Response_Cube;
-        if (!error.isEmpty() || list.main.isEmpty()) {
-            re->set_error((error.isEmpty() ? QStringLiteral("CubeCobra sent no cards for that cube.") : error)
-                              .toStdString());
+    source->fetchCubeCobra(
+        cubeCobraId, this, [this, cmdId, cubeCobraId](const DraftCubeList &list, const QString &error) {
+            ResponseContainer later(cmdId);
+            auto *re = new Response_Cube;
+            if (!error.isEmpty() || list.main.isEmpty()) {
+                re->set_error(
+                    (error.isEmpty() ? QStringLiteral("CubeCobra sent no cards for that cube.") : error).toStdString());
+                later.setResponseExtension(re);
+                sendResponseContainer(later, Response::RespContextError);
+                return;
+            }
+            ServerInfo_Cube *info = re->mutable_cube();
+            info->set_name((list.name.isEmpty() ? cubeCobraId : list.name).toStdString());
+            info->set_cube_list(DraftCardLists::cubeListToText(list).toStdString());
+            info->set_cubecobra_id(cubeCobraId.toStdString());
+            info->set_card_count(static_cast<quint32>(list.main.size()));
+            info->set_commander_count(static_cast<quint32>(list.commanders.size()));
+            info->set_format(list.commanders.isEmpty() ? ServerInfo_DraftSettings::REGULAR_CUBE
+                                                       : ServerInfo_DraftSettings::COMMANDER_CUBE);
+            info->set_mine(true);
             later.setResponseExtension(re);
-            sendResponseContainer(later, Response::RespContextError);
-            return;
-        }
-        ServerInfo_Cube *info = re->mutable_cube();
-        info->set_name((list.name.isEmpty() ? cubeCobraId : list.name).toStdString());
-        info->set_cube_list(DraftCardLists::cubeListToText(list).toStdString());
-        info->set_cubecobra_id(cubeCobraId.toStdString());
-        info->set_card_count(static_cast<quint32>(list.main.size()));
-        info->set_commander_count(static_cast<quint32>(list.commanders.size()));
-        info->set_format(list.commanders.isEmpty() ? ServerInfo_DraftSettings::REGULAR_CUBE
-                                                   : ServerInfo_DraftSettings::COMMANDER_CUBE);
-        info->set_mine(true);
-        later.setResponseExtension(re);
-        sendResponseContainer(later, Response::RespOk);
-    });
+            sendResponseContainer(later, Response::RespOk);
+        });
     return Response::RespNothing;
 }
 
@@ -4554,8 +4592,7 @@ Response::ResponseCode AbstractServerSocketInterface::cmdCreateRoom(const Comman
     int roomId = -1;
     QString error;
     const int creatorId = userInfo->id();
-    runOnThreadOf(servatrice,
-                  [&]() { roomId = servatrice->createPlayerRoom(creatorId, record, error); });
+    runOnThreadOf(servatrice, [&]() { roomId = servatrice->createPlayerRoom(creatorId, record, error); });
     if (roomId < 0) {
         return roomError(rc, error);
     }

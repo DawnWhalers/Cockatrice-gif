@@ -1,5 +1,7 @@
 #include "draft_settings_widget.h"
 
+#include "../dialogs/dlg_cubes.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
@@ -15,6 +17,12 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QVBoxLayout>
+#include <libcockatrice/network/client/abstract/abstract_client.h>
+#include <libcockatrice/protocol/pb/command_cube.pb.h>
+#include <libcockatrice/protocol/pb/response.pb.h>
+#include <libcockatrice/protocol/pb/response_cube.pb.h>
+#include <libcockatrice/protocol/pb/session_commands.pb.h>
+#include <libcockatrice/protocol/pending_command.h>
 
 namespace
 {
@@ -26,12 +34,14 @@ enum FormatIndex
     RegularCube = 0,
     CommanderCube = 1,
     SetDraft = 2,
+    CommanderDraft = 3,
 };
 
 enum CubeSourceIndex
 {
-    FromCubeCobra = 0,
-    FromList = 1,
+    FromSaved = 0,
+    FromCubeCobra = 1,
+    FromList = 2,
 };
 
 QStringList setCodesFrom(const QString &text)
@@ -47,18 +57,29 @@ QStringList setCodesFrom(const QString &text)
 DraftSettingsWidget::DraftSettingsWidget(QWidget *parent) : QGroupBox(parent)
 {
     setObjectName("draftSettings");
-    setTitle(tr("Draft before the game"));
-    setCheckable(true);
-    setChecked(false);
+    setTitle(tr("Draft"));
 
     formatCombo = new QComboBox;
     formatCombo->addItem(tr("Cube"));
     formatCombo->addItem(tr("Commander cube"));
     formatCombo->addItem(tr("Set draft (boosters)"));
+    formatCombo->addItem(tr("Commander draft (boosters)"));
 
     cubeSourceCombo = new QComboBox;
+    cubeSourceCombo->addItem(tr("A cube saved on this server"));
     cubeSourceCombo->addItem(tr("From CubeCobra"));
     cubeSourceCombo->addItem(tr("From a card list"));
+
+    savedCubeCombo = new QComboBox;
+    savedCubeCombo->setMinimumContentsLength(30);
+    savedCubeCombo->setPlaceholderText(tr("No saved cubes yet"));
+    manageCubesButton = new QPushButton(tr("Manage cubes..."));
+    connect(manageCubesButton, &QPushButton::clicked, this, &DraftSettingsWidget::manageCubes);
+    savedPage = new QWidget;
+    auto *savedLayout = new QHBoxLayout(savedPage);
+    savedLayout->setContentsMargins(0, 0, 0, 0);
+    savedLayout->addWidget(savedCubeCombo, 1);
+    savedLayout->addWidget(manageCubesButton);
 
     cubeCobraEdit = new QLineEdit;
     cubeCobraEdit->setPlaceholderText(tr("Cube id or link, like cubecobra.com/cube/overview/..."));
@@ -77,6 +98,7 @@ DraftSettingsWidget::DraftSettingsWidget(QWidget *parent) : QGroupBox(parent)
     listLayout->addWidget(loadCubeFileButton, 0, Qt::AlignLeft);
 
     cubeSourceStack = new QStackedWidget;
+    cubeSourceStack->addWidget(savedPage);
     cubeSourceStack->addWidget(cubeCobraEdit);
     cubeSourceStack->addWidget(listPage);
     connect(cubeSourceCombo, qOverload<int>(&QComboBox::currentIndexChanged), this,
@@ -158,24 +180,17 @@ DraftSettingsWidget::DraftSettingsWidget(QWidget *parent) : QGroupBox(parent)
     form->addRow(tr("Smallest deck:"), deckMinimumEdit);
     form->addRow(QString(), singletonCheckBox);
 
-    body = new QWidget;
-    body->setLayout(form);
-    auto *layout = new QVBoxLayout;
-    layout->addWidget(body);
-    setLayout(layout);
+    setLayout(form);
 
     connect(formatCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, &DraftSettingsWidget::formatChanged);
-    connect(this, &QGroupBox::toggled, this, [this](bool on) {
-        body->setVisible(on);
-        emit draftEnabledChanged(on);
-    });
-    body->setVisible(false);
+    // Until a client is set there is no server to keep cubes on.
+    cubeSourceCombo->setCurrentIndex(FromCubeCobra);
     formatChanged(RegularCube);
 }
 
 bool DraftSettingsWidget::isSetDraft() const
 {
-    return formatCombo->currentIndex() == SetDraft;
+    return formatCombo->currentIndex() == SetDraft || formatCombo->currentIndex() == CommanderDraft;
 }
 
 void DraftSettingsWidget::formatChanged(int index)
@@ -185,6 +200,7 @@ void DraftSettingsWidget::formatChanged(int index)
         case CommanderCube:
             packCountEdit->setValue(3);
             packSizeEdit->setValue(15);
+            picksPerTurnEdit->setValue(1);
             commanderPackCheckBox->setChecked(true);
             deckMinimumEdit->setValue(60);
             singletonCheckBox->setChecked(true);
@@ -192,13 +208,24 @@ void DraftSettingsWidget::formatChanged(int index)
         case SetDraft:
             packCountEdit->setValue(3);
             packSizeEdit->setValue(14);
+            picksPerTurnEdit->setValue(1);
             commanderPackCheckBox->setChecked(false);
             deckMinimumEdit->setValue(40);
             singletonCheckBox->setChecked(false);
             break;
+        case CommanderDraft:
+            // Wizards' Commander Draft: 3 packs of 20, 2 picks at a time, 60-card singleton decks.
+            packCountEdit->setValue(3);
+            packSizeEdit->setValue(20);
+            picksPerTurnEdit->setValue(2);
+            commanderPackCheckBox->setChecked(false);
+            deckMinimumEdit->setValue(60);
+            singletonCheckBox->setChecked(true);
+            break;
         default:
             packCountEdit->setValue(3);
             packSizeEdit->setValue(15);
+            picksPerTurnEdit->setValue(1);
             commanderPackCheckBox->setChecked(false);
             deckMinimumEdit->setValue(40);
             singletonCheckBox->setChecked(false);
@@ -210,6 +237,88 @@ void DraftSettingsWidget::formatChanged(int index)
 void DraftSettingsWidget::cubeSourceChanged(int index)
 {
     cubeSourceStack->setCurrentIndex(index);
+    updateEnabled();
+}
+
+void DraftSettingsWidget::setLockedFormat(int format)
+{
+    int index = RegularCube;
+    switch (format) {
+        case ServerInfo_DraftSettings::COMMANDER_CUBE:
+            index = CommanderCube;
+            break;
+        case ServerInfo_DraftSettings::SET_DRAFT:
+            index = SetDraft;
+            break;
+        case ServerInfo_DraftSettings::COMMANDER_DRAFT:
+            index = CommanderDraft;
+            break;
+        default:
+            break;
+    }
+    formatLocked = true;
+    if (formatCombo->currentIndex() != index) {
+        formatCombo->setCurrentIndex(index);
+    } else {
+        updateEnabled();
+    }
+}
+
+void DraftSettingsWidget::setClient(AbstractClient *_client)
+{
+    client = _client;
+    if (client != nullptr && cubeSourceCombo->currentIndex() == FromCubeCobra && cubeCobraEdit->text().isEmpty()) {
+        cubeSourceCombo->setCurrentIndex(FromSaved);
+    }
+    requestSavedCubes();
+    updateEnabled();
+}
+
+void DraftSettingsWidget::requestSavedCubes()
+{
+    if (client == nullptr) {
+        return;
+    }
+    PendingCommand *pend = client->prepareSessionCommand(Command_CubeList());
+    connect(pend, &PendingCommand::finished, this,
+            [this](const Response &response, const CommandContainer &, const QVariant &) {
+                if (response.response_code() != Response::RespOk) {
+                    return;
+                }
+                const auto &list = response.GetExtension(Response_CubeList::ext);
+                const quint32 keep = pendingCubeId != 0 ? pendingCubeId : savedCubeCombo->currentData().toUInt();
+                savedCubeCombo->clear();
+                for (const ServerInfo_Cube &cube : list.cubes()) {
+                    QString label = tr("%1 (%n card(s))", "", static_cast<int>(cube.card_count()))
+                                        .arg(QString::fromStdString(cube.name()));
+                    if (cube.format() == ServerInfo_DraftSettings::COMMANDER_CUBE) {
+                        label += tr(", commander");
+                    }
+                    if (!cube.mine()) {
+                        label += tr(", by %1").arg(QString::fromStdString(cube.owner_name()));
+                    }
+                    savedCubeCombo->addItem(label, cube.id());
+                    savedCubeCombo->setItemData(savedCubeCombo->count() - 1, QString::fromStdString(cube.name()),
+                                                Qt::UserRole + 1);
+                }
+                const int index = savedCubeCombo->findData(keep);
+                if (index >= 0) {
+                    savedCubeCombo->setCurrentIndex(index);
+                    pendingCubeId = 0;
+                }
+            });
+    client->sendCommand(pend);
+}
+
+void DraftSettingsWidget::manageCubes()
+{
+    if (client == nullptr) {
+        return;
+    }
+    auto *dialog = new DlgCubes(client, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &QDialog::finished, this, &DraftSettingsWidget::requestSavedCubes);
+    dialog->show();
 }
 
 void DraftSettingsWidget::loadCubeFile()
@@ -233,11 +342,13 @@ void DraftSettingsWidget::loadCubeFile()
 void DraftSettingsWidget::updateEnabled()
 {
     const bool setDraft = isSetDraft();
+    const bool saved = cubeSourceCombo->currentIndex() == FromSaved;
     cubeSourceLabel->setVisible(!setDraft);
     cubeSourceCombo->setVisible(!setDraft);
     cubeSourceStack->setVisible(!setDraft);
-    cubeNameLabel->setVisible(!setDraft);
-    cubeNameEdit->setVisible(!setDraft);
+    // A saved cube brings its own name.
+    cubeNameLabel->setVisible(!setDraft && !saved);
+    cubeNameEdit->setVisible(!setDraft && !saved);
     setCodesLabel->setVisible(setDraft);
     setCodesEdit->setVisible(setDraft);
     commanderPackCheckBox->setVisible(!setDraft);
@@ -246,25 +357,16 @@ void DraftSettingsWidget::updateEnabled()
 
     const bool editable = !readOnly;
     for (QWidget *widget : std::initializer_list<QWidget *>{
-             formatCombo, cubeSourceCombo, cubeCobraEdit, cubeListEdit, loadCubeFileButton, cubeNameEdit,
+             cubeSourceCombo, savedCubeCombo, cubeCobraEdit, cubeListEdit, loadCubeFileButton, cubeNameEdit,
              setCodesEdit, packCountEdit, packSizeEdit, picksPerTurnEdit, commanderPackCheckBox, pickTimerEdit,
              deckMinimumEdit, singletonCheckBox}) {
         widget->setEnabled(editable);
     }
+    formatCombo->setEnabled(editable && !formatLocked);
+    manageCubesButton->setEnabled(editable && client != nullptr);
     commanderPackSizeEdit->setEnabled(editable && commanderPackCheckBox->isChecked());
     commanderPicksEdit->setEnabled(editable && commanderPackCheckBox->isChecked());
     shrinkingTimerCheckBox->setEnabled(editable && pickTimerEdit->value() > 0);
-}
-
-bool DraftSettingsWidget::isDraftEnabled() const
-{
-    return isChecked();
-}
-
-void DraftSettingsWidget::setDraftEnabled(bool enabled)
-{
-    setChecked(enabled);
-    body->setVisible(enabled);
 }
 
 ServerInfo_DraftSettings DraftSettingsWidget::settings() const
@@ -279,6 +381,9 @@ ServerInfo_DraftSettings DraftSettingsWidget::settings() const
         case SetDraft:
             s.set_format(ServerInfo_DraftSettings::SET_DRAFT);
             break;
+        case CommanderDraft:
+            s.set_format(ServerInfo_DraftSettings::COMMANDER_DRAFT);
+            break;
         default:
             s.set_format(ServerInfo_DraftSettings::REGULAR_CUBE);
             break;
@@ -288,10 +393,14 @@ ServerInfo_DraftSettings DraftSettingsWidget::settings() const
             s.add_set_codes(code.toStdString());
         }
     } else {
-        s.set_cube_name(cubeNameEdit->text().trimmed().toStdString());
-        if (cubeSourceCombo->currentIndex() == FromCubeCobra) {
+        if (cubeSourceCombo->currentIndex() == FromSaved) {
+            s.set_cube_id(savedCubeCombo->currentData().toUInt());
+            s.set_cube_name(savedCubeCombo->currentData(Qt::UserRole + 1).toString().toStdString());
+        } else if (cubeSourceCombo->currentIndex() == FromCubeCobra) {
+            s.set_cube_name(cubeNameEdit->text().trimmed().toStdString());
             s.set_cubecobra_id(cubeCobraEdit->text().trimmed().toStdString());
         } else {
+            s.set_cube_name(cubeNameEdit->text().trimmed().toStdString());
             s.set_cube_list(cubeListEdit->toPlainText().toUtf8().left(MaxCubeListBytes).toStdString());
         }
         s.set_commander_pack(commanderPackCheckBox->isChecked());
@@ -313,8 +422,10 @@ void DraftSettingsWidget::setSettings(const ServerInfo_DraftSettings &s)
     const QSignalBlocker blocker(formatCombo);
     switch (s.format()) {
         case ServerInfo_DraftSettings::COMMANDER_CUBE:
-        case ServerInfo_DraftSettings::COMMANDER_DRAFT:
             formatCombo->setCurrentIndex(CommanderCube);
+            break;
+        case ServerInfo_DraftSettings::COMMANDER_DRAFT:
+            formatCombo->setCurrentIndex(CommanderDraft);
             break;
         case ServerInfo_DraftSettings::SET_DRAFT:
             formatCombo->setCurrentIndex(SetDraft);
@@ -329,7 +440,19 @@ void DraftSettingsWidget::setSettings(const ServerInfo_DraftSettings &s)
     }
     setCodesEdit->setText(codes.join(", "));
     cubeNameEdit->setText(QString::fromStdString(s.cube_name()));
-    if (s.has_cubecobra_id() || !s.has_cube_list()) {
+    if (s.cube_id() != 0) {
+        cubeSourceCombo->setCurrentIndex(FromSaved);
+        const int index = savedCubeCombo->findData(s.cube_id());
+        if (index >= 0) {
+            savedCubeCombo->setCurrentIndex(index);
+        } else {
+            pendingCubeId = s.cube_id();
+            if (client == nullptr && savedCubeCombo->count() == 0) {
+                // Someone else's table: show the cube by name only.
+                savedCubeCombo->addItem(QString::fromStdString(s.cube_name()), s.cube_id());
+            }
+        }
+    } else if (s.has_cubecobra_id() || !s.has_cube_list()) {
         cubeSourceCombo->setCurrentIndex(FromCubeCobra);
         cubeCobraEdit->setText(QString::fromStdString(s.cubecobra_id()));
     } else {
@@ -351,9 +474,6 @@ void DraftSettingsWidget::setSettings(const ServerInfo_DraftSettings &s)
 
 QString DraftSettingsWidget::problem() const
 {
-    if (!isDraftEnabled()) {
-        return {};
-    }
     if (isSetDraft()) {
         const QStringList codes = setCodesFrom(setCodesEdit->text());
         if (codes.isEmpty()) {
@@ -370,7 +490,11 @@ QString DraftSettingsWidget::problem() const
         }
         return {};
     }
-    if (cubeSourceCombo->currentIndex() == FromCubeCobra) {
+    if (cubeSourceCombo->currentIndex() == FromSaved) {
+        if (savedCubeCombo->currentData().toUInt() == 0) {
+            return tr("Pick a saved cube, or make one with Manage cubes.");
+        }
+    } else if (cubeSourceCombo->currentIndex() == FromCubeCobra) {
         if (cubeCobraEdit->text().trimmed().isEmpty()) {
             return tr("Enter a CubeCobra cube id or link.");
         }

@@ -47,6 +47,7 @@ CreateGameFormWidget::CreateGameFormWidget(const QMap<int, QString> &gameTypes,
         auto *gameTypeRadioButton = new QRadioButton(it.value(), this);
         gameTypeLayout->addWidget(gameTypeRadioButton);
         gameTypeCheckBoxes.insert(it.key(), gameTypeRadioButton);
+        connect(gameTypeRadioButton, &QRadioButton::toggled, this, &CreateGameFormWidget::gameTypeChanged);
     }
     auto *gameTypeGroupBox = new QGroupBox(tr("Game type"));
     gameTypeGroupBox->setLayout(gameTypeLayout);
@@ -119,8 +120,7 @@ CreateGameFormWidget::CreateGameFormWidget(const QMap<int, QString> &gameTypes,
     gameSetupOptionsGroupBox->setLayout(gameSetupOptionsLayout);
 
     draftSettingsWidget = new DraftSettingsWidget;
-    connect(draftSettingsWidget, &DraftSettingsWidget::draftEnabledChanged, this,
-            &CreateGameFormWidget::draftEnabledChanged);
+    draftSettingsWidget->setVisible(false);
 
     auto *grid = new QGridLayout;
 
@@ -162,13 +162,18 @@ void CreateGameFormWidget::setOptions(const GameCreationOptions &options)
     startingLifeTotalEdit->setValue(options.startingLifeTotal);
     shareDecklistsOnLoadCheckBox->setChecked(options.shareDecklistsOnLoad);
     shufflePlayersCheckBox->setChecked(options.shufflePlayers);
-    draftSettingsWidget->setDraftEnabled(options.draft);
+    for (auto it = gameTypeCheckBoxes.cbegin(); it != gameTypeCheckBoxes.cend(); ++it) {
+        it.value()->setChecked(options.gameTypeIds.contains(it.key()));
+    }
     if (options.draft) {
         draftSettingsWidget->setSettings(options.draftSettings);
     }
-
-    for (auto it = gameTypeCheckBoxes.cbegin(); it != gameTypeCheckBoxes.cend(); ++it) {
-        it.value()->setChecked(options.gameTypeIds.contains(it.key()));
+    gameTypeChanged();
+    if (options.draft && selectedDraftFormat() == 0) {
+        // A draft game shown without its room's game types: show its settings as they are.
+        draftActive = true;
+        draftSettingsWidget->setVisible(true);
+        applyDraftLimits(true);
     }
 }
 
@@ -189,7 +194,7 @@ GameCreationOptions CreateGameFormWidget::options() const
     options.startingLifeTotal = startingLifeTotalEdit->value();
     options.shareDecklistsOnLoad = shareDecklistsOnLoadCheckBox->isChecked();
     options.shufflePlayers = shufflePlayersCheckBox->isChecked();
-    options.draft = draftSettingsWidget->isDraftEnabled();
+    options.draft = draftActive;
     if (options.draft) {
         options.draftSettings = draftSettingsWidget->settings();
     }
@@ -278,10 +283,48 @@ void CreateGameFormWidget::spectatorsAllowedChanged(QT_STATE_CHANGED_T state)
 
 QString CreateGameFormWidget::problem() const
 {
+    if (!draftActive) {
+        return {};
+    }
     return draftSettingsWidget->problem();
 }
 
-void CreateGameFormWidget::draftEnabledChanged(bool enabled)
+void CreateGameFormWidget::setGameTypeDraftFormats(const QMap<int, int> &formats)
+{
+    draftFormats = formats;
+    gameTypeChanged();
+}
+
+void CreateGameFormWidget::setClient(AbstractClient *client)
+{
+    draftSettingsWidget->setClient(client);
+}
+
+int CreateGameFormWidget::selectedDraftFormat() const
+{
+    for (auto it = gameTypeCheckBoxes.cbegin(); it != gameTypeCheckBoxes.cend(); ++it) {
+        if (it.value()->isChecked()) {
+            return draftFormats.value(it.key(), 0);
+        }
+    }
+    return 0;
+}
+
+void CreateGameFormWidget::gameTypeChanged()
+{
+    const int format = selectedDraftFormat();
+    const bool draft = format != 0;
+    if (draft) {
+        draftSettingsWidget->setLockedFormat(format);
+    }
+    if (draft != draftActive) {
+        draftActive = draft;
+        draftSettingsWidget->setVisible(draft);
+        applyDraftLimits(draft);
+    }
+}
+
+void CreateGameFormWidget::applyDraftLimits(bool enabled)
 {
     // The server seats every player of a draft table and at most eight of them.
     maxPlayersEdit->setMaximum(enabled ? 8 : 100);

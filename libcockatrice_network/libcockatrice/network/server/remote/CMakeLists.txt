@@ -1,5 +1,6 @@
 set(HEADERS
     game/dump_zone_range.h
+    game/draft/cube_analytics.h
     game/draft/draft_card_lists.h
     game/draft/draft_engine.h
     game/draft/draft_pack_builder.h
@@ -36,6 +37,7 @@ add_library(
   libcockatrice_network_server_remote STATIC
   ${HEADERS}
   game/dump_zone_range.cpp
+  game/draft/cube_analytics.cpp
   game/draft/draft_card_lists.cpp
   game/draft/draft_engine.cpp
   game/draft/draft_pack_builder.cpp

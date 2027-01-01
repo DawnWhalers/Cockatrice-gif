@@ -109,6 +109,10 @@ TabRoom::TabRoom(TabSupervisor *_tabSupervisor,
     for (int i = 0; i < gameTypeListSize; ++i) {
         gameTypes.insert(info.gametype_list(i).game_type_id(),
                          QString::fromStdString(info.gametype_list(i).description()));
+        if (info.gametype_list(i).draft_format() != ServerInfo_DraftSettings::CUSTOM) {
+            gameTypeDraftFormats.insert(info.gametype_list(i).game_type_id(),
+                                        static_cast<int>(info.gametype_list(i).draft_format()));
+        }
     }
 
     QMap<int, GameTypeMap> tempMap;

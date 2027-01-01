@@ -176,6 +176,8 @@ public:
     int countCubesOfUser(int userId) override;
     int saveCube(int userId, const CubeRecord &cube) override;
     bool deleteCube(int cubeId, int userId) override;
+    bool recordCubeDraft(int cubeId, const QList<DraftEngine::CardPickStat> &stats) override;
+    bool getCubePickStats(int cubeId, int &drafts, QList<DraftEngine::CardPickStat> &stats) override;
 
     bool listPlayerRooms(QList<PlayerRoomRecord> &rooms) override;
     int countPlayerRoomsOfUser(int userId) override;

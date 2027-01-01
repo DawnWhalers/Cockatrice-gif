@@ -14,6 +14,7 @@
 #include <QSet>
 #include <QString>
 #include <QVariant>
+#include <functional>
 #include <qtmetamacros.h>
 
 class AbstractClient;
@@ -25,6 +26,7 @@ class ServerInfo_Room;
 class CommandContainer;
 class QTextBrowser;
 class QTreeWidget;
+class QTreeWidgetItem;
 class QWidget;
 class TabSupervisor;
 
@@ -34,17 +36,37 @@ class RoomSelector : public QGroupBox
 private:
     QTreeWidget *roomList;
     QPushButton *joinButton;
+    QPushButton *createButton;
+    QPushButton *deleteButton;
+    QPushButton *cubesButton;
     AbstractClient *client;
+    QString currentUserName;
+    bool currentUserIsModerator = false;
+    bool currentUserIsRegistered = false;
+    std::function<bool(int)> roomOpenCheck;
     QString getRoomPermissionDisplay(const ServerInfo_Room &room);
+    void updateItem(QTreeWidgetItem *twi, const ServerInfo_Room &room);
+    [[nodiscard]] bool canDelete(QTreeWidgetItem *twi) const;
 private slots:
     void processListRoomsEvent(const Event_ListRooms &event);
     void joinClicked();
+    void createClicked();
+    void cubesClicked();
+    void deleteClicked();
+    void updateButtons();
 signals:
     void joinRoomRequest(int, bool setCurrent);
 
 public:
     explicit RoomSelector(AbstractClient *_client, QWidget *parent = nullptr);
     void retranslateUi();
+    /** @brief Who is signed in, which decides whether they may make or delete rooms. */
+    void setCurrentUser(const QString &name, bool isModerator, bool isRegistered);
+    /** @brief Tells the selector whether the player has a room open, since a room in use can't be deleted. */
+    void setRoomOpenCheck(std::function<bool(int)> check)
+    {
+        roomOpenCheck = std::move(check);
+    }
 };
 
 class TabServer : public Tab

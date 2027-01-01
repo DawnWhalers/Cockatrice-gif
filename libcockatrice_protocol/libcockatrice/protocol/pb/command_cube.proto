@@ -42,3 +42,13 @@ message Command_CubeImport {
     }
     optional string cubecobra_id = 1;
 }
+
+// Gets the pick history of one of the player's cubes or a shared cube: how
+// often each card was opened and picked, and how early, over every finished
+// draft of the saved cube on this server.
+message Command_CubePickStats {
+    extend SessionCommand {
+        optional Command_CubePickStats ext = 1405;
+    }
+    optional uint32 cube_id = 1;
+}

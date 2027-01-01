@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <libcockatrice/protocol/pb/serverinfo_draft.pb.h>
 
+class AbstractClient;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -21,9 +22,11 @@ class QStackedWidget;
 /**
  * @brief The draft part of the create-game form.
  *
- * The host picks a cube (from CubeCobra or a pasted list) or a set for each
- * pack, the pack sizes, an optional pick clock and the deck rules. The server
- * checks every value again, so these limits only keep the form honest.
+ * Shown when the host picks a draft game type; the game type fixes the format.
+ * The host picks a cube (saved on the server, from CubeCobra or a pasted list)
+ * or a set for each pack, the pack sizes, an optional pick clock and the deck
+ * rules. The server checks every value again, so these limits only keep the
+ * form honest.
  */
 class DraftSettingsWidget : public QGroupBox
 {
@@ -31,9 +34,10 @@ class DraftSettingsWidget : public QGroupBox
 public:
     explicit DraftSettingsWidget(QWidget *parent = nullptr);
 
-    /** @brief Whether the host asked for a draft table. */
-    [[nodiscard]] bool isDraftEnabled() const;
-    void setDraftEnabled(bool enabled);
+    /** @brief Fixes the format to the draft game type's, resetting the pack values when it changes. */
+    void setLockedFormat(int format);
+    /** @brief Lets the host pick and manage cubes saved on the server. */
+    void setClient(AbstractClient *client);
 
     [[nodiscard]] ServerInfo_DraftSettings settings() const;
     void setSettings(const ServerInfo_DraftSettings &settings);
@@ -43,17 +47,23 @@ public:
 
     void setReadOnly(bool readOnly);
 
-signals:
-    void draftEnabledChanged(bool enabled);
-
 private slots:
     void formatChanged(int index);
     void cubeSourceChanged(int index);
     void loadCubeFile();
     void updateEnabled();
+    void requestSavedCubes();
+    void manageCubes();
 
 private:
     bool readOnly = false;
+    bool formatLocked = false;
+    AbstractClient *client = nullptr;
+    /** Saved cube to select once the list arrives. */
+    quint32 pendingCubeId = 0;
+    QComboBox *savedCubeCombo;
+    QPushButton *manageCubesButton;
+    QWidget *savedPage;
     QComboBox *formatCombo;
     QComboBox *cubeSourceCombo;
     QStackedWidget *cubeSourceStack;
@@ -75,7 +85,6 @@ private:
     QCheckBox *shrinkingTimerCheckBox;
     QSpinBox *deckMinimumEdit;
     QCheckBox *singletonCheckBox;
-    QWidget *body;
 
     [[nodiscard]] bool isSetDraft() const;
 };

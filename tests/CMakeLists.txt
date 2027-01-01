@@ -624,10 +624,15 @@ cockatrice_add_test(
   ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/game_hosting/create_game_form_widget.cpp
   ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/game_hosting/game_creation_options.cpp
   ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/game_hosting/draft_settings_widget.cpp
+  ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/dialogs/dlg_cubes.cpp
+  ${CMAKE_SOURCE_DIR}/cockatrice/src/interface/widgets/dialogs/dlg_cube_stats.cpp
+  ${VERSION_STRING_CPP}
   create_game_form_widget_test.cpp
   LIBS
   libcockatrice_interfaces
   libcockatrice_protocol
+  libcockatrice_network
+  libcockatrice_card
   INCLUDE_DIRS
   ${CMAKE_SOURCE_DIR}/cockatrice/src
 )

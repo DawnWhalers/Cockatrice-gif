@@ -64,6 +64,8 @@ private:
     QString roomName;
     ServerInfo_User *ownUser;
     QMap<int, QString> gameTypes;
+    /** Draft format of each draft game type, by game type id; other game types are left out. */
+    QMap<int, int> gameTypeDraftFormats;
 
     GameSelector *gameSelector;
     UserListPanelWidget *userListPanel;
@@ -153,6 +155,14 @@ public:
     [[nodiscard]] const QMap<int, QString> &getGameTypes() const
     {
         return gameTypes;
+    }
+    [[nodiscard]] const QMap<int, int> &getGameTypeDraftFormats() const
+    {
+        return gameTypeDraftFormats;
+    }
+    [[nodiscard]] AbstractClient *getClient() const
+    {
+        return client;
     }
     [[nodiscard]] QString getChannelName() const
     {

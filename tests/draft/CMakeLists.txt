@@ -23,3 +23,14 @@ cockatrice_add_test(
   LABELS
   server
 )
+
+cockatrice_add_test(
+  NAME
+  cube_analytics_test
+  SOURCES
+  cube_analytics_test.cpp
+  LIBS
+  libcockatrice_network_server_remote
+  LABELS
+  server
+)

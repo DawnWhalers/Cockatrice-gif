@@ -23,6 +23,12 @@ DlgCreateGame::DlgCreateGame(TabRoom *_room, const QMap<int, QString> &_gameType
     const bool judge = room && (room->getUserInfo()->user_level() & ServerInfo_User::IsJudge);
 
     form = new CreateGameFormWidget(_gameTypes, registered, judge, this);
+    if (room) {
+        form->setGameTypeDraftFormats(room->getGameTypeDraftFormats());
+        if (registered) {
+            form->setClient(room->getClient());
+        }
+    }
     const bool rememberSettings = SettingsCache::instance().game().getRememberGameSettings();
     form->setRememberSettingsChecked(rememberSettings);
     if (rememberSettings) {

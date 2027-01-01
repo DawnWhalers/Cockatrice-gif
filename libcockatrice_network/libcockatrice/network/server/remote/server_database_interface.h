@@ -1,6 +1,7 @@
 #ifndef SERVER_DATABASE_INTERFACE_H
 #define SERVER_DATABASE_INTERFACE_H
 
+#include "game/draft/draft_engine.h"
 #include "libcockatrice/protocol/pb/serverinfo_ban.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_chat_message.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_moderator_login.pb.h"
@@ -454,6 +455,20 @@ public:
     }
     /** @brief Deletes one of @p userId's cubes. */
     virtual bool deleteCube(int /* cubeId */, int /* userId */)
+    {
+        return false;
+    }
+
+    /**
+     * @brief Adds one finished draft of a saved cube to the cube's pick history.
+     * @param stats the draft summed by card name (DraftEngine::pickStats)
+     */
+    virtual bool recordCubeDraft(int /* cubeId */, const QList<DraftEngine::CardPickStat> & /* stats */)
+    {
+        return false;
+    }
+    /** @brief Reads a cube's pick history: how many drafts it has, and each card's sums. */
+    virtual bool getCubePickStats(int /* cubeId */, int & /* drafts */, QList<DraftEngine::CardPickStat> & /* stats */)
     {
         return false;
     }

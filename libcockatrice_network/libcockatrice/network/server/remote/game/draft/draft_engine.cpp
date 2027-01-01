@@ -1,5 +1,7 @@
 #include "draft_engine.h"
 
+#include <algorithm>
+
 void DraftEngine::start(const QList<int> &playerIdsInSeatOrder, const QList<DraftRound> &_rounds)
 {
     seats.clear();
@@ -11,6 +13,15 @@ void DraftEngine::start(const QList<int> &playerIdsInSeatOrder, const QList<Draf
     rounds = _rounds;
     roundIndex = 0;
     totalPicks = 0;
+    pickLog.clear();
+    roundPackSizes.clear();
+    for (const auto &round : rounds) {
+        int largest = 0;
+        for (const auto &pack : round.packs) {
+            largest = std::max(largest, static_cast<int>(pack.size()));
+        }
+        roundPackSizes.append(largest);
+    }
     for (const auto &round : rounds) {
         if (round.picksPerSeat > 0) {
             totalPicks += round.picksPerSeat;
@@ -152,6 +163,14 @@ DraftEngine::PickResult DraftEngine::pick(int playerId, quint32 cardId, bool ran
         return PickResult::UnknownCard;
     }
 
+    PickRecord record;
+    record.card = pack.at(cardIndex).data;
+    record.round = roundIndex + 1;
+    record.pickNumber = std::max(1, roundPackSizes.value(roundIndex) - static_cast<int>(pack.size()) + 1);
+    record.random = random;
+    record.commanderRound = rounds.at(roundIndex).commander;
+    pickLog.append(record);
+
     seat.pool.append(pack.takeAt(cardIndex));
     ++seat.picksMade;
     ++seat.turnPicks;
@@ -194,4 +213,41 @@ void DraftEngine::setLeft(int playerId, bool left)
         seat->left = left;
         ++version;
     }
+}
+
+QList<DraftEngine::CardPickStat> DraftEngine::pickStats() const
+{
+    QList<CardPickStat> stats;
+    QMap<QString, int> indexByName;
+    const auto statFor = [&](const QString &name) -> CardPickStat & {
+        const QString key = name.toLower();
+        auto it = indexByName.constFind(key);
+        if (it == indexByName.cend()) {
+            CardPickStat stat;
+            stat.name = name;
+            stats.append(stat);
+            it = indexByName.insert(key, static_cast<int>(stats.size()) - 1);
+        }
+        return stats[it.value()];
+    };
+    for (const auto &round : rounds) {
+        for (const auto &pack : round.packs) {
+            for (const auto &card : pack) {
+                ++statFor(card.data.name).dealt;
+            }
+        }
+    }
+    for (const auto &record : pickLog) {
+        CardPickStat &stat = statFor(record.card.name);
+        if (record.random) {
+            ++stat.randomPicks;
+            continue;
+        }
+        ++stat.picked;
+        stat.pickSum += record.pickNumber;
+        if (record.pickNumber == 1) {
+            ++stat.firstPicks;
+        }
+    }
+    return stats;
 }
