@@ -1,0 +1,93 @@
+syntax = "proto2";
+
+// Settings of a draft table. A game created with these settings runs a booster
+// draft before its first match: the host starts the draft, players pick cards
+// from packs passed around the table, then build a deck from what they picked.
+message ServerInfo_DraftSettings {
+    enum Mode {
+        // Packs are dealt from a cube list (pasted text or a CubeCobra cube).
+        CUBE = 0;
+        // Each pack is a booster made from one printed set, chosen per pack.
+        SETS = 1;
+    }
+
+    // Presets the clients offer. The server only uses the explicit fields below;
+    // the format is kept so every client shows the same name for the table.
+    enum Format {
+        CUSTOM = 0;
+        REGULAR_CUBE = 1;    // 3 packs of 15, 1 pick at a time, 40-card decks, 20 life
+        COMMANDER_CUBE = 2;  // a commander pack first, then 3 packs of 15, 60 cards, 40 life
+        COMMANDER_DRAFT = 3; // Wizards' Commander Draft: 3 packs of 20, 2 picks at a time, 60 cards, 40 life
+        SET_DRAFT = 4;       // regular booster draft: 3 packs of 15, one set per pack
+    }
+
+    optional Mode mode = 1 [default = CUBE];
+    optional Format format = 2 [default = CUSTOM];
+
+    // Name shown for the cube, e.g. "Andy's Vintage Cube".
+    optional string cube_name = 3;
+    // Pasted cube list, one card per line: "[count] Name [(SET) [number]]".
+    // A line "[Commanders]" (or "Commanders:") starts the commander section,
+    // "[Main]" (or any other bracketed name) goes back to the main section.
+    optional string cube_list = 4;
+    // CubeCobra cube id or short id. The server fetches the list when the draft starts.
+    optional string cubecobra_id = 5;
+
+    // SETS mode: the set code of each pack, in pack order. A single code is used for every pack.
+    repeated string set_codes = 6;
+
+    optional uint32 pack_count = 7 [default = 3];
+    optional uint32 pack_size = 8 [default = 15];
+    // Cards taken from a pack before it is passed on (2 for Commander Draft).
+    optional uint32 picks_per_turn = 9 [default = 1];
+
+    // Deal a round of commander packs before the main packs (cube mode only).
+    optional bool commander_pack = 10;
+    optional uint32 commander_pack_size = 11 [default = 5];
+    // Picks each player makes from the commander round; the rest of the commander packs is discarded.
+    optional uint32 commander_picks = 12 [default = 2];
+
+    // Seconds a player has for each pick. 0 turns the timer off.
+    // When it runs out the server takes a random card from the pack the player holds.
+    optional uint32 pick_timer_seconds = 13 [default = 0];
+    // Give less time as the pack gets smaller.
+    optional bool shrinking_timer = 14;
+
+    // Deck rules checked when a drafted deck is loaded: minimum main deck size,
+    // whether every non-basic card may appear only once.
+    optional uint32 deck_minimum = 15 [default = 40];
+    optional bool singleton = 16;
+}
+
+// One card in a draft. The id is unique within the draft.
+message ServerInfo_DraftCard {
+    optional uint32 id = 1;
+    optional string name = 2;
+    optional string set_code = 3;
+    optional string collector_number = 4;
+    // "common", "uncommon", "rare", "mythic" or "" when unknown (cubes).
+    optional string rarity = 5;
+    optional string type_line = 6;
+    // Scryfall id of the printing, when known; clients may use it for images.
+    optional string provider_id = 7;
+    // Dealt from the commander pack, or marked as a commander in the cube list.
+    optional bool commander = 8;
+}
+
+// What everyone at the table may know about one seat. Never holds card names.
+message ServerInfo_DraftSeat {
+    optional sint32 player_id = 1 [default = -1];
+    optional string name = 2;
+    // Seat number in passing order, from 0.
+    optional uint32 seat = 3;
+    optional uint32 picks_made = 4;
+    // Packs waiting for this seat, counting the one in hand.
+    optional uint32 packs_waiting = 5;
+    // Seconds left on this seat's current pick; -1 when no clock runs for it.
+    optional sint32 seconds_left = 6 [default = -1];
+    optional bool connected = 7 [default = true];
+    // The player left the table; the server picks at random for the seat.
+    optional bool left = 8;
+    // Cards picked at random for this seat because its time ran out.
+    optional uint32 random_picks = 9;
+}

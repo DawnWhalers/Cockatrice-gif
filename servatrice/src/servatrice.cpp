@@ -27,6 +27,7 @@
 #include "main.h"
 #include "servatrice_connection_pool.h"
 #include "servatrice_database_interface.h"
+#include "server_draft_http_card_source.h"
 #include "server.h"
 #include "server_logger.h"
 #include "server_protocolhandler.h"
@@ -324,10 +325,21 @@ int Servatrice::getGameServerPort() const
     return gameServer != nullptr && gameServer->isListening() ? gameServer->serverPort() : -1;
 }
 
+Server_DraftCardSource *Servatrice::getDraftCardSource() const
+{
+    return draftCardSource;
+}
+
 bool Servatrice::initServer()
 {
 
     serverId = getServerID();
+
+    // Draft tables fetch CubeCobra cubes and Scryfall set lists through this,
+    // on the main thread. Turn it off with [draft] fetch_cards=false.
+    if (settingsCache->value("draft/fetch_cards", true).toBool()) {
+        draftCardSource = new Server_DraftHttpCardSource(this);
+    }
 
     // METRICS (always active. Slow-command logging and stall watchdogs are
     // controlled by their respective thresholds below). Read up front so the

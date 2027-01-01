@@ -1,0 +1,11 @@
+syntax = "proto2";
+import "response.proto";
+
+// Sent with RespContextError when a draft table refuses a deck: it uses cards
+// the player did not draft, is too small, or the draft is not over yet.
+message Response_DraftDeck {
+    extend Response {
+        optional Response_DraftDeck ext = 1300;
+    }
+    optional string reason = 1;
+}

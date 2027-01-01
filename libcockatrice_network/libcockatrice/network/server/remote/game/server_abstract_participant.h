@@ -55,6 +55,9 @@ class Command_SetSideboardLock;
 class Command_ChangeZoneProperties;
 class Command_SetPlaymat;
 class Command_SetPlayerOrder;
+class Command_DraftStart;
+class Command_DraftPick;
+class Command_DraftPause;
 
 class Server_AbstractParticipant : public Server_ArrowTarget, public ServerInfo_User_Container
 {
@@ -182,6 +185,9 @@ public:
     cmdReverseTurn(const Command_ReverseTurn & /*cmd*/, ResponseContainer & /*rc*/, GameEventStorage &ges);
     virtual Response::ResponseCode
     cmdSetPlayerOrder(const Command_SetPlayerOrder &cmd, ResponseContainer &rc, GameEventStorage &ges);
+    Response::ResponseCode cmdDraftStart(const Command_DraftStart &cmd, ResponseContainer &rc, GameEventStorage &ges);
+    Response::ResponseCode cmdDraftPick(const Command_DraftPick &cmd, ResponseContainer &rc, GameEventStorage &ges);
+    Response::ResponseCode cmdDraftPause(const Command_DraftPause &cmd, ResponseContainer &rc, GameEventStorage &ges);
     virtual Response::ResponseCode
     cmdChangeZoneProperties(const Command_ChangeZoneProperties &cmd, ResponseContainer &rc, GameEventStorage &ges);
 

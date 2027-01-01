@@ -77,6 +77,7 @@
 #include <libcockatrice/protocol/pb/event_replay_added.pb.h>
 #include <libcockatrice/protocol/pb/event_set_active_phase.pb.h>
 #include <libcockatrice/protocol/pb/event_set_active_player.pb.h>
+#include "draft/server_draft_controller.h"
 #include <libcockatrice/protocol/pb/game_replay.pb.h>
 #include <libcockatrice/rng/rng_abstract.h>
 #include <libcockatrice/utility/game_role_info.h>
@@ -103,6 +104,10 @@ Server_Game::Server_Game(const GameConfig &config, Server_Room *_room)
     currentReplay->set_replay_id(room->getServer()->getDatabaseInterface()->getNextReplayId());
 
     connect(this, &Server_Game::sigStartGameIfReady, this, &Server_Game::doStartGameIfReady, Qt::QueuedConnection);
+
+    if (config.isDraft) {
+        draft = new Server_DraftController(this, config.draft);
+    }
 
     getInfo(*currentReplay->mutable_game_info());
 
@@ -426,6 +431,12 @@ void Server_Game::doStartGameIfReady(bool forceStartGame)
         return;
     }
 
+    // A draft table plays only once the draft is over and decks are built.
+    // Checked first, so a forced start cannot kick drafters who are not ready.
+    if (draft != nullptr && draft->blocksGameStart()) {
+        return;
+    }
+
     if (getPlayerCount() < maxPlayers && !forceStartGame) {
         return;
     }
@@ -722,6 +733,10 @@ Response::ResponseCode Server_Game::checkJoin(ServerInfo_User *user,
     if (!roleInfo.isSpectator && (getGameStarted() || (getPlayerCount() >= getMaxPlayers()))) {
         return Response::RespGameFull;
     }
+    // Once the host starts a draft the seats are fixed; newcomers can still watch.
+    if (!roleInfo.isSpectator && draft != nullptr && draft->getStatus() != Event_DraftState::NOT_STARTED) {
+        return Response::RespGameFull;
+    }
 
     return Response::RespOk;
 }
@@ -797,6 +812,9 @@ void Server_Game::removeParticipant(Server_AbstractParticipant *participant, Eve
                                               gameId, participant->getPlayerId());
     participants.remove(participant->getPlayerId());
     seatOrder.removeAll(participant->getPlayerId());
+    if (draft != nullptr && !participant->isSpectator()) {
+        draft->participantLeft(participant->getPlayerId());
+    }
 
     bool spectator = participant->isSpectator();
     GameEventStorage ges;
@@ -1055,6 +1073,10 @@ void Server_Game::createGameJoinedEvent(Server_AbstractParticipant *joiningParti
 
     rc.enqueuePostResponseItem(ServerMessage::GAME_EVENT_CONTAINER, prepareGameEvent(event2, -1));
 
+    if (draft != nullptr) {
+        draft->enqueueStateFor(joiningParticipant, rc);
+    }
+
     // A newly joined player never saw the "Player X has loaded a deck" messages
     // (they are only broadcast when a deck is selected), so replay a deck-select
     // context for every player that already has a deck loaded. It is delivered
@@ -1181,7 +1203,25 @@ void Server_Game::getInfo(ServerInfo_Game &result) const
         result.set_shuffle_players(shufflePlayers);
         result.set_spectators_count(getSpectatorCount());
         result.set_start_time(startTime.toSecsSinceEpoch());
+        if (draft != nullptr) {
+            auto *draftInfo = result.mutable_draft();
+            draftInfo->CopyFrom(draft->getSettings());
+            // The list can be large; room lists only need to know it is a cube draft.
+            draftInfo->clear_cube_list();
+        }
     }
+}
+
+void Server_Game::setMaxPlayersForDraft(int seats)
+{
+    QMutexLocker locker(&gameMutex);
+    if (seats < 1 || seats == maxPlayers) {
+        return;
+    }
+    maxPlayers = seats;
+    ServerInfo_Game gameInfo;
+    getInfo(gameInfo);
+    emit gameInfoChanged(gameInfo);
 }
 
 void Server_Game::returnCardsFromPlayer(GameEventStorage &ges, Server_AbstractPlayer *player)

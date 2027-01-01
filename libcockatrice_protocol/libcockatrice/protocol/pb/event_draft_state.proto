@@ -1,0 +1,47 @@
+syntax = "proto2";
+import "game_event.proto";
+import "serverinfo_draft.proto";
+
+// The state of the draft as one participant may see it. The server sends a
+// fresh copy to each participant whenever the draft changes, and on join or
+// reconnect. Players get their own pack and pool; spectators get neither.
+message Event_DraftState {
+    extend GameEvent {
+        optional Event_DraftState ext = 2300;
+    }
+
+    enum Status {
+        NOT_STARTED = 0; // table is open, the host has not started the draft
+        PREPARING = 1;   // the server is fetching card lists and making packs
+        PICKING = 2;
+        PAUSED = 3;
+        FINISHED = 4;    // picks are done; players build decks from their pools
+    }
+
+    optional Status status = 1;
+    optional ServerInfo_DraftSettings settings = 2;
+    // Round counts packs opened so far, from 1; the commander round is round 1 when there is one.
+    optional uint32 round = 3;
+    optional uint32 round_count = 4;
+    optional bool commander_round = 5;
+    // Direction packs move this round.
+    optional bool pass_left = 6;
+    repeated ServerInfo_DraftSeat seats = 7;
+
+    // --- private to the receiving player ---
+    // The pack in hand, empty while waiting for one.
+    repeated ServerInfo_DraftCard pack = 8;
+    // Which pick this is in the current turn, from 1, and how many the turn has.
+    optional uint32 turn_pick = 9;
+    optional uint32 turn_picks = 10;
+    // Seconds left for this pick; -1 when no clock runs.
+    optional sint32 seconds_left = 11 [default = -1];
+    repeated ServerInfo_DraftCard pool = 12;
+    // Cards the server took at random for this player since its last state, because time ran out.
+    repeated ServerInfo_DraftCard random_picks = 13;
+
+    // A problem or note for everyone, e.g. a cube that could not be fetched.
+    optional string message = 14;
+    // Picks each seat makes over the whole draft, for a progress bar.
+    optional uint32 picks_total = 15;
+}

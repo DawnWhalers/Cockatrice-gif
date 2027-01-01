@@ -52,6 +52,7 @@ class SessionEvent;
 
 class QTimer;
 class Servatrice;
+class Server_DraftHttpCardSource;
 class Servatrice_ConnectionPool;
 class Servatrice_DatabaseInterface;
 class AbstractServerSocketInterface;
@@ -182,6 +183,7 @@ private:
     Servatrice_GameServer *gameServer;
     Servatrice_WebsocketGameServer *websocketGameServer;
     Servatrice_IslServer *islServer;
+    Server_DraftHttpCardSource *draftCardSource = nullptr;
     mutable QMutex loginMessageMutex;
     QString loginMessage;
     mutable QMutex shutdownStateMutex;
@@ -257,6 +259,7 @@ public:
     {
         return serverRequiredFeatureList;
     }
+    Server_DraftCardSource *getDraftCardSource() const override;
     bool requiresChallengeResponseAuth() const override
     {
         return getAuthenticationStrictness() == AuthenticationStrict;

@@ -55,6 +55,7 @@ class Event_GameStateChanged;
 class Server_DeckValidationStrategy;
 class Server_GameLifecycleStrategy;
 class Server_MatchResultStrategy;
+class Server_DraftController;
 namespace google
 {
 namespace protobuf
@@ -125,6 +126,9 @@ private:
     QScopedPointer<Server_GameLifecycleStrategy> lifecycleStrategy;
 
     QScopedPointer<Server_MatchResultStrategy> matchResultStrategy;
+
+    /// The draft of a draft table; a child QObject, null at other tables.
+    Server_DraftController *draft = nullptr;
 
     Event_GameStateChanged
     createGameStateChangedEvent(Server_AbstractParticipant *recipient, bool omniscient, bool withUserInfo) const;
@@ -290,6 +294,14 @@ public:
     }
     /** @brief Replace the deck validation strategy; takes ownership of @p strategy. */
     void setDeckValidationStrategy(Server_DeckValidationStrategy *strategy);
+
+    /** @brief The draft of a draft table, or null. */
+    Server_DraftController *getDraft() const
+    {
+        return draft;
+    }
+    /** @brief Closes a draft table to new players once every seat has its packs. */
+    void setMaxPlayersForDraft(int seats);
 
     /** @brief Get the current game lifecycle strategy (non-owning). */
     Server_GameLifecycleStrategy *getLifecycleStrategy() const

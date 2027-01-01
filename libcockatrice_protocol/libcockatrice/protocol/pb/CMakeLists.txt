@@ -21,6 +21,7 @@ set(PROTO_FILES
     command_deck_list_other_user.proto
     command_deck_new_dir.proto
     command_deck_select.proto
+    command_draft.proto
     command_deck_set_visibility.proto
     command_deck_share_create.proto
     command_deck_share_download.proto
@@ -103,6 +104,7 @@ set(PROTO_FILES
     event_game_host_changed.proto
     event_game_joined.proto
     event_game_log_notice.proto
+    event_draft_state.proto
     event_game_say.proto
     event_game_state_changed.proto
     event_join.proto
@@ -202,6 +204,8 @@ set(PROTO_FILES
     serverinfo_deck_share_item.proto
     serverinfo_deck_share_summary.proto
     serverinfo_deckstorage.proto
+    serverinfo_draft.proto
+    response_draft_deck.proto
     serverinfo_game.proto
     serverinfo_gametype.proto
     serverinfo_moderator_login.proto

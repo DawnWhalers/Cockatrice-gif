@@ -8,6 +8,7 @@
 #include "libcockatrice/protocol/pb/event_leave.pb.h"
 #include "libcockatrice/protocol/pb/game_commands.pb.h"
 #include "libcockatrice/protocol/pb/serverinfo_playerproperties.pb.h"
+#include "draft/server_draft_controller.h"
 #include "server_game.h"
 #include "server_response_containers.h"
 #include "serverinfo_user_container.h"
@@ -23,6 +24,7 @@
 #include <libcockatrice/protocol/pb/command_create_token.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_select.pb.h>
 #include <libcockatrice/protocol/pb/command_del_counter.pb.h>
+#include <libcockatrice/protocol/pb/command_draft.pb.h>
 #include <libcockatrice/protocol/pb/command_delete_arrow.pb.h>
 #include <libcockatrice/protocol/pb/command_draw_cards.pb.h>
 #include <libcockatrice/protocol/pb/command_dump_zone.pb.h>
@@ -469,6 +471,45 @@ Response::ResponseCode Server_AbstractParticipant::cmdSetPlayerOrder(const Comma
     return Response::RespOk;
 }
 
+Response::ResponseCode Server_AbstractParticipant::cmdDraftStart(const Command_DraftStart &cmd,
+                                                                 ResponseContainer & /*rc*/,
+                                                                 GameEventStorage & /*ges*/)
+{
+    auto *draft = game->getDraft();
+    if (draft == nullptr) {
+        return Response::RespContextError;
+    }
+    if (game->getHostId() != playerId) {
+        return Response::RespFunctionNotAllowed;
+    }
+    return draft->start(cmd.has_settings() ? &cmd.settings() : nullptr);
+}
+
+Response::ResponseCode Server_AbstractParticipant::cmdDraftPick(const Command_DraftPick &cmd,
+                                                                ResponseContainer & /*rc*/,
+                                                                GameEventStorage & /*ges*/)
+{
+    auto *draft = game->getDraft();
+    if (draft == nullptr || isSpectator()) {
+        return Response::RespContextError;
+    }
+    return draft->pick(playerId, cmd.card_id());
+}
+
+Response::ResponseCode Server_AbstractParticipant::cmdDraftPause(const Command_DraftPause &cmd,
+                                                                 ResponseContainer & /*rc*/,
+                                                                 GameEventStorage & /*ges*/)
+{
+    auto *draft = game->getDraft();
+    if (draft == nullptr) {
+        return Response::RespContextError;
+    }
+    if ((game->getHostId() != playerId) && !(userInfo->user_level() & ServerInfo_User::IsModerator)) {
+        return Response::RespFunctionNotAllowed;
+    }
+    return draft->setPaused(cmd.paused());
+}
+
 Response::ResponseCode
 Server_AbstractParticipant::processGameCommand(const GameCommand &command, ResponseContainer &rc, GameEventStorage &ges)
 {
@@ -584,6 +625,12 @@ Server_AbstractParticipant::processGameCommand(const GameCommand &command, Respo
         case GameCommand::SET_PLAYER_ORDER:
             return cmdSetPlayerOrder(command.GetExtension(Command_SetPlayerOrder::ext), rc, ges);
             break;
+        case GameCommand::DRAFT_START:
+            return cmdDraftStart(command.GetExtension(Command_DraftStart::ext), rc, ges);
+        case GameCommand::DRAFT_PICK:
+            return cmdDraftPick(command.GetExtension(Command_DraftPick::ext), rc, ges);
+        case GameCommand::DRAFT_PAUSE:
+            return cmdDraftPause(command.GetExtension(Command_DraftPause::ext), rc, ges);
         default:
             return Response::RespInvalidCommand;
     }

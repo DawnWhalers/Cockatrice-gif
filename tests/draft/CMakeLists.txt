@@ -1,0 +1,25 @@
+cockatrice_add_test(
+  NAME
+  draft_rules_test
+  SOURCES
+  draft_rules_test.cpp
+  LIBS
+  libcockatrice_network_server_remote
+  LABELS
+  server
+)
+
+cockatrice_add_test(
+  NAME
+  draft_table_test
+  SOURCES
+  draft_table_test.cpp
+  LIBS
+  libcockatrice_network_server_remote
+  libcockatrice_rng
+  libcockatrice_server_dev
+  INCLUDE_DIRS
+  ${CMAKE_SOURCE_DIR}/tests
+  LABELS
+  server
+)

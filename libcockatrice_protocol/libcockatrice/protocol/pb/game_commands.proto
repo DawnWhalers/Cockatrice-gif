@@ -190,6 +190,21 @@ message GameCommand {
         /// Server: Server_AbstractPlayer::cmdRevealCards
         /// Client: PlayerEventHandler::eventRevealCards
         REVEAL_RANDOM_CARDS = 1036;
+
+        /// Start the draft at a draft table (host only).
+        /// Server: Server_AbstractParticipant::cmdDraftStart
+        /// Client: Event_DraftState
+        DRAFT_START = 1300;
+
+        /// Take a card from the draft pack in hand.
+        /// Server: Server_AbstractParticipant::cmdDraftPick
+        /// Client: Event_DraftState
+        DRAFT_PICK = 1301;
+
+        /// Pause or resume the draft's pick clocks (host only).
+        /// Server: Server_AbstractParticipant::cmdDraftPause
+        /// Client: Event_DraftState
+        DRAFT_PAUSE = 1302;
     }
 
     extensions 100 to max;

@@ -1,5 +1,11 @@
 set(HEADERS
     game/dump_zone_range.h
+    game/draft/draft_card_lists.h
+    game/draft/draft_engine.h
+    game/draft/draft_pack_builder.h
+    game/draft/draft_types.h
+    game/draft/server_draft_card_source.h
+    game/draft/server_draft_controller.h
     game/server_abstract_participant.h
     game/server_abstract_player.h
     game/server_arrow.h
@@ -30,6 +36,10 @@ add_library(
   libcockatrice_network_server_remote STATIC
   ${HEADERS}
   game/dump_zone_range.cpp
+  game/draft/draft_card_lists.cpp
+  game/draft/draft_engine.cpp
+  game/draft/draft_pack_builder.cpp
+  game/draft/server_draft_controller.cpp
   game/server_abstract_participant.cpp
   game/server_abstract_player.cpp
   game/server_arrow.cpp

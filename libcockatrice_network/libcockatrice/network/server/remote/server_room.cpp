@@ -374,6 +374,11 @@ Response::ResponseCode Server_Room::processJoinGameCommand(const Command_JoinGam
     QMutexLocker gameLocker(&game->gameMutex);
 
     GameRoleInfo roleInfo{.isJudge = cmd.join_as_judge(), .isSpectator = cmd.spectator()};
+    // Drafting needs a client that shows packs and sends picks; older ones may still watch.
+    if (game->getDraft() != nullptr && !roleInfo.isSpectator &&
+        !userInterface->hasClientFeature(QStringLiteral("draft_v1"))) {
+        return Response::RespClientUpdateRequired;
+    }
     Response::ResponseCode result = game->checkJoin(
         userInterface->getUserInfo(), QString::fromStdString(cmd.password()), roleInfo, cmd.override_restrictions());
     if (result == Response::RespOk) {

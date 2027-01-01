@@ -1,5 +1,6 @@
 syntax = "proto2";
 import "serverinfo_user.proto";
+import "serverinfo_draft.proto";
 
 // Container for information about a game in the room's game list
 message ServerInfo_Game {
@@ -68,4 +69,7 @@ message ServerInfo_Game {
 
     // the current host of the game, which may differ from the creator after a host transfer
     optional ServerInfo_User host_info = 53;
+
+    // set when the game is a draft table
+    optional ServerInfo_DraftSettings draft = 54;
 }

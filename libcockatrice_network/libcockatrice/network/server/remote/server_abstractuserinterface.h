@@ -7,6 +7,8 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPair>
+#include <QSet>
+#include <QString>
 #include <libcockatrice/protocol/pb/response.pb.h>
 #include <libcockatrice/protocol/pb/server_message.pb.h>
 
@@ -29,6 +31,7 @@ class Server_AbstractUserInterface : public ServerInfo_User_Container
 private:
     mutable QMutex gameListMutex;
     QMap<int, QPair<int, int>> games; // gameId -> (roomId, playerId)
+    QSet<QString> clientFeatures;      // features the client named at login
 protected:
     Server *server;
 
@@ -51,6 +54,17 @@ public:
     void playerAddedToGame(int gameId, int roomId, int playerId);
     void joinPersistentGames(ResponseContainer &rc);
     virtual void onLogin(ResponseContainer &rc);
+
+    /** @brief Records the features the client named at login. */
+    void setClientFeatures(const QSet<QString> &features)
+    {
+        clientFeatures = features;
+    }
+    /** @brief Whether the client said at login that it supports @p feature. */
+    bool hasClientFeature(const QString &feature) const
+    {
+        return clientFeatures.contains(feature);
+    }
 
     QMap<int, QPair<int, int>> getGames() const
     {

@@ -3,6 +3,7 @@
 
 #include <QList>
 #include <QString>
+#include <libcockatrice/protocol/pb/serverinfo_draft.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_user.pb.h>
 
 struct GameConfig
@@ -22,6 +23,9 @@ struct GameConfig
     int startingLifeTotal = 20;
     bool shareDecklistsOnLoad = true;
     bool shufflePlayers = false;
+    /// Set for a draft table: players draft first, then build decks from their picks.
+    bool isDraft = false;
+    ServerInfo_DraftSettings draft;
 };
 
 #endif

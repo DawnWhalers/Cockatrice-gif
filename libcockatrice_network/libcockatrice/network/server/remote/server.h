@@ -16,6 +16,7 @@
 #include <qtmetamacros.h>
 
 class RNG_Abstract;
+class Server_DraftCardSource;
 class Server_DatabaseInterface;
 class Server_Room;
 class Server_ProtocolHandler;
@@ -112,6 +113,14 @@ public:
     virtual bool permitUnregisteredUsers() const
     {
         return true;
+    }
+    /**
+     * @brief Where draft tables fetch CubeCobra cubes and set lists, or null when
+     * this server cannot reach them. The source outlives every game.
+     */
+    virtual Server_DraftCardSource *getDraftCardSource() const
+    {
+        return nullptr;
     }
     virtual bool getGameShouldPing() const
     {

@@ -397,6 +397,13 @@ store_replays=true
 ; Default off to prevent abuse on servers that are mostly running other games.
 allow_create_as_judge=false
 
+[draft]
+
+; Draft tables can load a cube from CubeCobra and booster cards from Scryfall. The server fetches them over
+; HTTPS when the host starts a draft. Set this to false on a server without internet access; hosts can still
+; paste a cube list. Default is true.
+fetch_cards=true
+
 [security]
 ; You may want to restrict the number of users that can connect to your server at any given time.
 enable_max_user_limit=false
