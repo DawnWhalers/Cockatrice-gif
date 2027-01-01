@@ -140,7 +140,7 @@ password=$DB_PASSWORD
 
 [rooms]
 method=config
-roomlist\size=1
+roomlist\size=3
 roomlist\1\name="Commander"
 roomlist\1\description="Our Commander games"
 roomlist\1\permissionlevel=none
@@ -151,6 +151,30 @@ roomlist\1\chathistorysize=100
 roomlist\1\game_types\size=2
 roomlist\1\game_types\1\name="Commander"
 roomlist\1\game_types\2\name="Other"
+roomlist\2\name="Draft"
+roomlist\2\description="Booster drafts: the host picks each pack's set"
+roomlist\2\permissionlevel=none
+roomlist\2\privilegelevel=none
+roomlist\2\autojoin=false
+roomlist\2\joinmessage=""
+roomlist\2\chathistorysize=100
+roomlist\2\game_types\size=2
+roomlist\2\game_types\1\name="Booster draft"
+roomlist\2\game_types\1\draft=set_draft
+roomlist\2\game_types\2\name="Commander draft"
+roomlist\2\game_types\2\draft=commander_draft
+roomlist\3\name="Cube"
+roomlist\3\description="Cube drafts, Commander cubes too"
+roomlist\3\permissionlevel=none
+roomlist\3\privilegelevel=none
+roomlist\3\autojoin=false
+roomlist\3\joinmessage=""
+roomlist\3\chathistorysize=100
+roomlist\3\game_types\size=2
+roomlist\3\game_types\1\name="Cube"
+roomlist\3\game_types\1\draft=cube
+roomlist\3\game_types\2\name="Commander cube"
+roomlist\3\game_types\2\draft=commander_cube
 
 [game]
 max_game_inactivity_time=600
