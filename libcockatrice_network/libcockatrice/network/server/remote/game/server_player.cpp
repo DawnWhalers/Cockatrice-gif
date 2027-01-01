@@ -1,5 +1,8 @@
 #include "server_player.h"
 
+#include "draft/server_draft_controller.h"
+#include <libcockatrice/protocol/pb/response_draft_deck.pb.h>
+
 #include "../server.h"
 #include "../server_database_interface.h"
 #include "../server_room.h"
@@ -296,6 +299,18 @@ Server_Player::cmdDeckSelect(const Command_DeckSelect &cmd, ResponseContainer &r
 
     if (!newDeck) {
         return Response::RespInternalError;
+    }
+
+    if (auto *draft = game->getDraft()) {
+        QString reason;
+        const auto verdict = draft->validateDeck(playerId, newDeck, &reason);
+        if (verdict != Response::RespOk) {
+            delete newDeck;
+            auto *re = new Response_DraftDeck;
+            re->set_reason(reason.toStdString());
+            rc.setResponseExtension(re);
+            return verdict;
+        }
     }
 
     // Card art rules apply to playmats as well: never broadcast a DENY-listed

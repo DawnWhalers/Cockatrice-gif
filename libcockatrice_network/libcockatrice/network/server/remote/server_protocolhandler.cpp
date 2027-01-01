@@ -35,6 +35,7 @@ static constexpr qint64 kAuthNonceLifetimeSeconds = 60;
 #include <QReadWriteLock>
 #include <QRecursiveMutex>
 #include <QSharedPointer>
+#include <algorithm>
 #include <QtGlobal>
 #include <QtMath>
 #include <google/protobuf/repeated_ptr_field.h>
@@ -334,6 +335,8 @@ Response::ResponseCode Server_ProtocolHandler::processGameCommandContainer(const
         << GameCommand::INC_COUNTER
         // mulling lots of hands in a row
         << GameCommand::MULLIGAN
+        // quick picks in a draft
+        << GameCommand::DRAFT_PICK
         // allows a user to sideboard without receiving flooding message
         << GameCommand::MOVE_CARD;
 
@@ -675,6 +678,13 @@ Response::ResponseCode Server_ProtocolHandler::cmdLogin(const Command_Login &cmd
 
     missingClientFeatures =
         features.identifyMissingFeatures(receivedClientFeatures, server->getServerRequiredFeatureList());
+    {
+        QSet<QString> namedFeatures;
+        for (auto it = receivedClientFeatures.constBegin(); it != receivedClientFeatures.constEnd(); ++it) {
+            namedFeatures.insert(it.key());
+        }
+        setClientFeatures(namedFeatures);
+    }
 
     if (!missingClientFeatures.isEmpty()) {
         if (features.isRequiredFeaturesMissing(missingClientFeatures, server->getServerRequiredFeatureList())) {
@@ -1187,6 +1197,13 @@ Server_ProtocolHandler::cmdCreateGame(const Command_CreateGame &cmd, Server_Room
                       .startingLifeTotal = startingLifeTotal,
                       .shareDecklistsOnLoad = shareDecklistsOnLoad,
                       .shufflePlayers = shufflePlayers};
+    if (cmd.has_draft()) {
+        // A draft seats 1 to 8 players; the host plays too, never as a spectator.
+        config.isDraft = true;
+        config.draft = cmd.draft();
+        config.maxPlayers = std::max(1, std::min(config.maxPlayers, 8));
+        asSpectator = false;
+    }
 
     auto *game = new Server_Game(config, room);
 

@@ -1,0 +1,28 @@
+syntax = "proto2";
+import "game_commands.proto";
+import "serverinfo_draft.proto";
+
+// Host only: start the draft of a draft table. Settings given here replace the
+// ones the table was created with (so the host can change the cube or sets).
+message Command_DraftStart {
+    extend GameCommand {
+        optional Command_DraftStart ext = 1300;
+    }
+    optional ServerInfo_DraftSettings settings = 1;
+}
+
+// Take one card from the pack in hand.
+message Command_DraftPick {
+    extend GameCommand {
+        optional Command_DraftPick ext = 1301;
+    }
+    optional uint32 card_id = 1;
+}
+
+// Host only: pause or resume every pick clock at the table.
+message Command_DraftPause {
+    extend GameCommand {
+        optional Command_DraftPause ext = 1302;
+    }
+    optional bool paused = 1;
+}

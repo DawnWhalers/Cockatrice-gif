@@ -14,6 +14,7 @@ set(servatrice_SOURCES
     src/display_name_rules.cpp
     src/ratelimiter.cpp
     src/servatrice.cpp
+    src/server_draft_http_card_source.cpp
     src/servatrice_connection_pool.cpp
     src/servatrice_database_interface.cpp
     src/server_logger.cpp
