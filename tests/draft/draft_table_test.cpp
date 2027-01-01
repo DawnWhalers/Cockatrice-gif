@@ -22,6 +22,8 @@
 #include <libcockatrice/protocol/pb/event_draft_state.pb.h>
 #include <libcockatrice/protocol/pb/game_event_container.pb.h>
 #include <libcockatrice/protocol/pb/room_commands.pb.h>
+#include <libcockatrice/protocol/pb/serverinfo_gametype.pb.h>
+#include <libcockatrice/protocol/pb/serverinfo_room.pb.h>
 #include <libcockatrice/rng/rng_abstract.h>
 #include <memory>
 
@@ -611,6 +613,35 @@ TEST_F(DraftTable, AReconnectGetsTheCurrentState)
         }
     }
     EXPECT_TRUE(found);
+}
+
+TEST_F(DraftTable, RoomsListDraftGameTypesWithTheirFormat)
+{
+    Server_Room cubeRoom{7, 0, "Cube", "", "", "", false, "", {"Cube", "Commander cube", "Chat"}, &server};
+    cubeRoom.setGameTypeDraftFormats(
+        {ServerInfo_DraftSettings::REGULAR_CUBE, ServerInfo_DraftSettings::COMMANDER_CUBE, 0});
+    EXPECT_EQ(cubeRoom.getGameTypeDraftFormat(1), ServerInfo_DraftSettings::COMMANDER_CUBE);
+    EXPECT_EQ(cubeRoom.getGameTypeDraftFormat(2), 0);
+    EXPECT_EQ(cubeRoom.getGameTypeDraftFormat(9), 0);
+
+    ServerInfo_Room info;
+    cubeRoom.getInfo(info, false, true);
+    ASSERT_EQ(info.gametype_list_size(), 3);
+    EXPECT_EQ(info.gametype_list(0).draft_format(), ServerInfo_DraftSettings::REGULAR_CUBE);
+    EXPECT_EQ(info.gametype_list(1).draft_format(), ServerInfo_DraftSettings::COMMANDER_CUBE);
+    EXPECT_FALSE(info.gametype_list(2).has_draft_format());
+    EXPECT_FALSE(info.player_made());
+}
+
+TEST_F(DraftTable, APlayerMadeRoomNamesItsCreator)
+{
+    Server_Room made{1001, 0, "Friday", "", "", "", false, "", {"Commander"}, &server};
+    made.setPlayerMade("Host");
+    ServerInfo_Room info;
+    made.getInfo(info, false, true);
+    EXPECT_TRUE(info.player_made());
+    EXPECT_EQ(info.creator_name(), "Host");
+    EXPECT_TRUE(made.isEmptyExcept(QString()));
 }
 
 TEST(DraftSettings, ServerLimitsHold)

@@ -1,5 +1,10 @@
 syntax = "proto2";
+import "serverinfo_draft.proto";
+
 message ServerInfo_GameType {
     optional sint32 game_type_id = 1;
     optional string description = 2;
+    // Set (not CUSTOM) when games of this type are draft tables of that format.
+    // Creating a game of this type needs draft settings; other types refuse them.
+    optional ServerInfo_DraftSettings.Format draft_format = 3;
 };

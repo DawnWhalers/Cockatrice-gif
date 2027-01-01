@@ -48,6 +48,10 @@ private:
     bool autoJoin;
     QString joinMessage;
     QStringList gameTypes;
+    // ServerInfo_DraftSettings::Format of each game type; 0 (CUSTOM) for ordinary games.
+    QList<int> gameTypeDraftFormats;
+    bool playerMade = false;
+    QString creatorName;
     QList<ServerInfo_RoomChannel> channels;
     QMap<int, Server_Game *> games;
     QMap<int, ServerInfo_Game> externalGames;
@@ -108,6 +112,32 @@ public:
     {
         return gameTypes;
     }
+    /** @brief Sets the draft format of each game type, in game type order; missing ones are not drafts. */
+    void setGameTypeDraftFormats(const QList<int> &formats)
+    {
+        gameTypeDraftFormats = formats;
+    }
+    /** @brief The ServerInfo_DraftSettings::Format of a game type, or 0 when its games are not drafts. */
+    int getGameTypeDraftFormat(int gameTypeId) const
+    {
+        return gameTypeDraftFormats.value(gameTypeId, 0);
+    }
+    /** @brief Marks the room as made by a player, who may later delete it. */
+    void setPlayerMade(const QString &creator)
+    {
+        playerMade = true;
+        creatorName = creator;
+    }
+    bool isPlayerMade() const
+    {
+        return playerMade;
+    }
+    QString getCreatorName() const
+    {
+        return creatorName;
+    }
+    /** @brief True when no games are open in the room and nobody other than @p exceptUser is in it. */
+    bool isEmptyExcept(const QString &exceptUser) const;
     const QList<ServerInfo_RoomChannel> &getChannels() const
     {
         return channels;

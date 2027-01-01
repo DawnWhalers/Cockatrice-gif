@@ -345,6 +345,12 @@ roomlist\1\game_types\1\name="GameType1"
 roomlist\1\game_types\2\name="GameType2"
 roomlist\1\game_types\3\name="GameType3"
 
+; A game type may set "draft" to make its games draft tables of one format:
+; set_draft (booster draft, the host picks each pack's set), commander_draft,
+; cube or commander_cube. Such games need a client that can draft.
+;roomlist\1\game_types\4\name="Cube"
+;roomlist\1\game_types\4\draft=cube
+
 ; Optional chat channels for room number 1, in addition to the implicit Main
 ; channel every room has. Each channel needs a stable ASCII id, a display name
 ; (server data, like the room name) and an access level. Supported levels, from

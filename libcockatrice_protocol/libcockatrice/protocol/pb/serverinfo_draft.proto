@@ -57,6 +57,10 @@ message ServerInfo_DraftSettings {
     // whether every non-basic card may appear only once.
     optional uint32 deck_minimum = 15 [default = 40];
     optional bool singleton = 16;
+
+    // A cube saved on the server (see Command_CubeSave). When set, the server
+    // loads that cube's list and name when the draft starts.
+    optional uint32 cube_id = 17;
 }
 
 // One card in a draft. The id is unique within the draft.
@@ -90,4 +94,27 @@ message ServerInfo_DraftSeat {
     optional bool left = 8;
     // Cards picked at random for this seat because its time ran out.
     optional uint32 random_picks = 9;
+}
+
+// A cube saved on the server.
+message ServerInfo_Cube {
+    optional uint32 id = 1;
+    optional string name = 2;
+    optional string description = 3;
+    optional string owner_name = 4;
+    // The card list, in the format of ServerInfo_DraftSettings.cube_list.
+    // Only Response_Cube carries it; lists of cubes leave it out.
+    optional string cube_list = 5;
+    // CubeCobra cube this list came from, when it was imported.
+    optional string cubecobra_id = 6;
+    // Everyone on the server may see and draft a shared cube; only its owner may change it.
+    optional bool shared = 7 [default = true];
+    optional uint32 card_count = 8;
+    optional uint32 commander_count = 9;
+    // Seconds since the epoch.
+    optional uint64 updated_at = 10;
+    // REGULAR_CUBE or COMMANDER_CUBE: the format the cube is meant for.
+    optional ServerInfo_DraftSettings.Format format = 11 [default = REGULAR_CUBE];
+    // The cube belongs to the player asking.
+    optional bool mine = 12;
 }

@@ -28,6 +28,7 @@
 #include "servatrice_connection_pool.h"
 #include "servatrice_database_interface.h"
 #include "server_draft_http_card_source.h"
+#include "libcockatrice/protocol/pb/serverinfo_draft.pb.h"
 #include "server.h"
 #include "server_logger.h"
 #include "server_protocolhandler.h"
@@ -330,6 +331,118 @@ Server_DraftCardSource *Servatrice::getDraftCardSource() const
     return draftCardSource;
 }
 
+int Servatrice::draftFormatFromKey(const QString &key)
+{
+    const QString k = key.trimmed().toLower().replace('-', '_').replace(' ', '_');
+    if (k == "cube" || k == "regular_cube") {
+        return ServerInfo_DraftSettings::REGULAR_CUBE;
+    }
+    if (k == "commander_cube") {
+        return ServerInfo_DraftSettings::COMMANDER_CUBE;
+    }
+    if (k == "commander_draft") {
+        return ServerInfo_DraftSettings::COMMANDER_DRAFT;
+    }
+    if (k == "draft" || k == "set_draft" || k == "booster_draft") {
+        return ServerInfo_DraftSettings::SET_DRAFT;
+    }
+    return 0;
+}
+
+Server_Room *Servatrice::makePlayerRoom(const Server_DatabaseInterface::PlayerRoomRecord &record)
+{
+    QStringList names;
+    QList<int> formats;
+    for (const auto &type : record.gameTypes) {
+        names.append(type.first);
+        formats.append(ServerInfo_DraftSettings::Format_IsValid(type.second) ? type.second : 0);
+    }
+    auto *room = new Server_Room(PlayerRoomIdOffset + record.id, 50, record.name, record.description, "none", "none",
+                                 false, QString(), names, this);
+    room->setGameTypeDraftFormats(formats);
+    room->setPlayerMade(record.creatorName);
+    return room;
+}
+
+void Servatrice::loadPlayerRooms()
+{
+    if (databaseType == DatabaseNone) {
+        return;
+    }
+    QList<Server_DatabaseInterface::PlayerRoomRecord> records;
+    if (!servatriceDatabaseInterface->listPlayerRooms(records)) {
+        return;
+    }
+    for (const auto &record : records) {
+        addRoom(makePlayerRoom(record));
+    }
+}
+
+int Servatrice::createPlayerRoom(int creatorId, const Server_DatabaseInterface::PlayerRoomRecord &record, QString &error)
+{
+    // Runs on the main thread, which owns the rooms.
+    {
+        QReadLocker locker(&roomsLock);
+        for (auto *room : std::as_const(rooms)) {
+            if (room->getName().compare(record.name, Qt::CaseInsensitive) == 0) {
+                error = QStringLiteral("A room with that name already exists.");
+                return -1;
+            }
+        }
+        int playerRooms = 0;
+        for (auto *room : std::as_const(rooms)) {
+            playerRooms += room->isPlayerMade() ? 1 : 0;
+        }
+        if (playerRooms >= MaxPlayerRooms) {
+            error = QStringLiteral("The server has as many rooms as it allows. Ask for an empty one to be deleted.");
+            return -1;
+        }
+    }
+    const int made = servatriceDatabaseInterface->countPlayerRoomsOfUser(creatorId);
+    if (made < 0) {
+        error = QStringLiteral("The server could not save the room.");
+        return -1;
+    }
+    if (made >= MaxPlayerRoomsPerUser) {
+        error = QStringLiteral("You can make up to %1 rooms. Delete one of yours to make another.")
+                    .arg(MaxPlayerRoomsPerUser);
+        return -1;
+    }
+    const int dbId = servatriceDatabaseInterface->createPlayerRoom(creatorId, record);
+    if (dbId < 1) {
+        error = QStringLiteral("The server could not save the room.");
+        return -1;
+    }
+    auto saved = record;
+    saved.id = dbId;
+    auto *room = makePlayerRoom(saved);
+    addRoomAndAnnounce(room);
+    return room->getId();
+}
+
+Response::ResponseCode Servatrice::deletePlayerRoom(int roomId, const QString &userName, bool isModerator)
+{
+    // Runs on the main thread, which owns the rooms.
+    {
+        QReadLocker locker(&roomsLock);
+        auto *room = rooms.value(roomId, nullptr);
+        if (room == nullptr) {
+            return Response::RespNameNotFound;
+        }
+        if (!room->isPlayerMade()) {
+            return Response::RespFunctionNotAllowed;
+        }
+        if (!isModerator && room->getCreatorName() != userName) {
+            return Response::RespFunctionNotAllowed;
+        }
+    }
+    if (!removeEmptyRoom(roomId, QString())) {
+        return Response::RespContextError;
+    }
+    servatriceDatabaseInterface->deletePlayerRoom(roomId - PlayerRoomIdOffset);
+    return Response::RespOk;
+}
+
 bool Servatrice::initServer()
 {
 
@@ -503,10 +616,12 @@ bool Servatrice::initServer()
         for (int i = 0; i < size; ++i) {
             settingsCache->setArrayIndex(i);
             QStringList gameTypes;
+            QList<int> gameTypeDraftFormats;
             int size2 = settingsCache->beginReadArray("game_types");
             for (int j = 0; j < size2; ++j) {
                 settingsCache->setArrayIndex(j);
                 gameTypes.append(settingsCache->value("name").toString());
+                gameTypeDraftFormats.append(draftFormatFromKey(settingsCache->value("draft").toString()));
             }
             settingsCache->endArray();
             QList<ServerInfo_RoomChannel> channels;
@@ -564,6 +679,7 @@ bool Servatrice::initServer()
                 settingsCache->value("permissionlevel").toString().toLower(),
                 settingsCache->value("privilegelevel").toString().toLower(), settingsCache->value("autojoin").toBool(),
                 settingsCache->value("joinmessage").toString(), gameTypes, this, channels);
+            newRoom->setGameTypeDraftFormats(gameTypeDraftFormats);
             addRoom(newRoom);
         }
 
@@ -576,6 +692,8 @@ bool Servatrice::initServer()
 
         settingsCache->endArray();
     }
+
+    loadPlayerRooms();
 
     updateLoginMessage();
 

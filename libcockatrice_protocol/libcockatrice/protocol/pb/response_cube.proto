@@ -1,0 +1,19 @@
+syntax = "proto2";
+import "response.proto";
+import "serverinfo_draft.proto";
+
+message Response_CubeList {
+    extend Response {
+        optional Response_CubeList ext = 1400;
+    }
+    repeated ServerInfo_Cube cubes = 1;
+}
+
+message Response_Cube {
+    extend Response {
+        optional Response_Cube ext = 1401;
+    }
+    optional ServerInfo_Cube cube = 1;
+    // Why an import or save failed, in words for the player.
+    optional string error = 2;
+}

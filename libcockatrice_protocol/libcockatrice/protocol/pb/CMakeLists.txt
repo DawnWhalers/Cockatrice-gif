@@ -22,6 +22,8 @@ set(PROTO_FILES
     command_deck_new_dir.proto
     command_deck_select.proto
     command_draft.proto
+    command_cube.proto
+    command_room_manage.proto
     command_deck_set_visibility.proto
     command_deck_share_create.proto
     command_deck_share_download.proto
@@ -206,6 +208,8 @@ set(PROTO_FILES
     serverinfo_deckstorage.proto
     serverinfo_draft.proto
     response_draft_deck.proto
+    response_cube.proto
+    response_create_room.proto
     serverinfo_game.proto
     serverinfo_gametype.proto
     serverinfo_moderator_login.proto

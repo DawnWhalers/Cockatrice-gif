@@ -1,0 +1,11 @@
+syntax = "proto2";
+import "response.proto";
+
+message Response_CreateRoom {
+    extend Response {
+        optional Response_CreateRoom ext = 1402;
+    }
+    optional sint32 room_id = 1;
+    // Why the room was not made, in words for the player.
+    optional string error = 2;
+}

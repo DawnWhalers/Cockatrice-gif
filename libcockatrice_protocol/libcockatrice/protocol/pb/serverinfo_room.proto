@@ -17,4 +17,11 @@ message ServerInfo_Room {
     optional string permissionlevel = 10;
     optional string privilegelevel = 11;
     repeated ServerInfo_RoomChannel channel_list = 12;
+
+    // The room was deleted; clients drop it from their room list.
+    optional bool removed = 13;
+    // Made by a player rather than set up by the server's admin.
+    optional bool player_made = 14;
+    // Who made a player-made room; that player (or a moderator) may delete it.
+    optional string creator_name = 15;
 }

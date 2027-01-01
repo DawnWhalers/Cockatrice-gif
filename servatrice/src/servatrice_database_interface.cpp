@@ -18,6 +18,7 @@
 #include <QChar>
 #include <QDateTime>
 #include <QDebug>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -5255,4 +5256,226 @@ bool Servatrice_DatabaseInterface::clearCardArtParams(int userId)
     QSqlQuery *query = prepareQuery("UPDATE {prefix}_users SET card_art_params = NULL WHERE id = :id");
     query->bindValue(":id", userId);
     return execSqlQuery(query);
+}
+
+
+namespace
+{
+/// Qt binds a null QString as SQL NULL; the new tables' text columns are NOT NULL.
+QString notNull(const QString &value)
+{
+    return value.isNull() ? QStringLiteral("") : value;
+}
+} // namespace
+
+// Cubes ----------------------------------------------------------------------
+
+bool Servatrice_DatabaseInterface::getCube(int cubeId, int userId, bool allowShared, CubeRecord &cube)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    QSqlQuery *query = prepareQuery(
+        "select c.id, c.id_owner, u.name, c.name, c.descr, c.cube_list, c.cubecobra_id, c.shared, c.card_count, "
+        "c.commander_count, UNIX_TIMESTAMP(c.updated), c.format from {prefix}_cubes c left join {prefix}_users u on "
+        "u.id = c.id_owner where c.id = :id and (c.id_owner = :user or (:allow_shared = 1 and c.shared = 1))");
+    query->bindValue(":id", cubeId);
+    query->bindValue(":user", userId);
+    query->bindValue(":allow_shared", allowShared ? 1 : 0);
+    if (!execSqlQuery(query) || !query->next()) {
+        return false;
+    }
+    cube.id = query->value(0).toInt();
+    cube.ownerId = query->value(1).toInt();
+    cube.ownerName = query->value(2).toString();
+    cube.name = query->value(3).toString();
+    cube.description = query->value(4).toString();
+    cube.cubeList = query->value(5).toString();
+    cube.cubeCobraId = query->value(6).toString();
+    cube.shared = query->value(7).toBool();
+    cube.cardCount = query->value(8).toInt();
+    cube.commanderCount = query->value(9).toInt();
+    cube.updatedAt = query->value(10).toLongLong();
+    cube.format = query->value(11).toInt();
+    return true;
+}
+
+bool Servatrice_DatabaseInterface::listCubes(int userId, QList<CubeRecord> &cubes)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    QSqlQuery *query = prepareQuery(
+        "select c.id, c.id_owner, u.name, c.name, c.descr, c.cubecobra_id, c.shared, c.card_count, c.commander_count, "
+        "UNIX_TIMESTAMP(c.updated), c.format from {prefix}_cubes c left join {prefix}_users u on u.id = c.id_owner "
+        "where c.id_owner = :user or c.shared = 1 order by (c.id_owner = :user2) desc, c.name limit 500");
+    query->bindValue(":user", userId);
+    query->bindValue(":user2", userId);
+    if (!execSqlQuery(query)) {
+        return false;
+    }
+    while (query->next()) {
+        CubeRecord cube;
+        cube.id = query->value(0).toInt();
+        cube.ownerId = query->value(1).toInt();
+        cube.ownerName = query->value(2).toString();
+        cube.name = query->value(3).toString();
+        cube.description = query->value(4).toString();
+        cube.cubeCobraId = query->value(5).toString();
+        cube.shared = query->value(6).toBool();
+        cube.cardCount = query->value(7).toInt();
+        cube.commanderCount = query->value(8).toInt();
+        cube.updatedAt = query->value(9).toLongLong();
+        cube.format = query->value(10).toInt();
+        cubes.append(cube);
+    }
+    return true;
+}
+
+int Servatrice_DatabaseInterface::countCubesOfUser(int userId)
+{
+    if (!checkSql()) {
+        return -1;
+    }
+    QSqlQuery *query = prepareQuery("select count(*) from {prefix}_cubes where id_owner = :user");
+    query->bindValue(":user", userId);
+    if (!execSqlQuery(query) || !query->next()) {
+        return -1;
+    }
+    return query->value(0).toInt();
+}
+
+int Servatrice_DatabaseInterface::saveCube(int userId, const CubeRecord &cube)
+{
+    if (!checkSql()) {
+        return -1;
+    }
+    QSqlQuery *query;
+    if (cube.id == 0) {
+        query = prepareQuery("insert into {prefix}_cubes (id_owner, name, descr, cube_list, cubecobra_id, format, "
+                             "shared, card_count, commander_count, created, updated) values (:owner, :name, :descr, "
+                             ":list, :cubecobra, :format, :shared, :cards, :commanders, NOW(), NOW())");
+    } else {
+        query = prepareQuery("update {prefix}_cubes set name = :name, descr = :descr, cube_list = :list, cubecobra_id "
+                             "= :cubecobra, format = :format, shared = :shared, card_count = :cards, commander_count "
+                             "= :commanders, updated = NOW() where id = :id and id_owner = :owner");
+        query->bindValue(":id", cube.id);
+    }
+    query->bindValue(":owner", userId);
+    query->bindValue(":name", notNull(cube.name));
+    query->bindValue(":descr", notNull(cube.description));
+    query->bindValue(":list", notNull(cube.cubeList));
+    query->bindValue(":cubecobra", notNull(cube.cubeCobraId));
+    query->bindValue(":format", cube.format);
+    query->bindValue(":shared", cube.shared ? 1 : 0);
+    query->bindValue(":cards", cube.cardCount);
+    query->bindValue(":commanders", cube.commanderCount);
+    if (!execSqlQuery(query)) {
+        return -1;
+    }
+    if (cube.id == 0) {
+        return query->lastInsertId().toInt();
+    }
+    if (query->numRowsAffected() > 0) {
+        return cube.id;
+    }
+    // MySQL counts only changed rows; a save with nothing new still belongs to the user.
+    CubeRecord existing;
+    return getCube(cube.id, userId, false, existing) ? cube.id : 0;
+}
+
+bool Servatrice_DatabaseInterface::deleteCube(int cubeId, int userId)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    QSqlQuery *query = prepareQuery("delete from {prefix}_cubes where id = :id and id_owner = :owner");
+    query->bindValue(":id", cubeId);
+    query->bindValue(":owner", userId);
+    return execSqlQuery(query) && query->numRowsAffected() > 0;
+}
+
+// Player-made rooms -------------------------------------------------------------
+
+bool Servatrice_DatabaseInterface::listPlayerRooms(QList<PlayerRoomRecord> &rooms)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    QSqlQuery *query = prepareQuery("select id, name, descr, creator_name, game_types from {prefix}_player_rooms "
+                                    "where id_server = :id_server order by id");
+    query->bindValue(":id_server", server->getServerID());
+    if (!execSqlQuery(query)) {
+        return false;
+    }
+    while (query->next()) {
+        PlayerRoomRecord room;
+        room.id = query->value(0).toInt();
+        room.name = query->value(1).toString();
+        room.description = query->value(2).toString();
+        room.creatorName = query->value(3).toString();
+        const QJsonArray types = QJsonDocument::fromJson(query->value(4).toString().toUtf8()).array();
+        for (const QJsonValue &value : types) {
+            const QJsonObject type = value.toObject();
+            const QString name = type.value("name").toString();
+            if (!name.isEmpty()) {
+                room.gameTypes.append({name, type.value("draft").toInt()});
+            }
+        }
+        rooms.append(room);
+    }
+    return true;
+}
+
+int Servatrice_DatabaseInterface::countPlayerRoomsOfUser(int userId)
+{
+    if (!checkSql()) {
+        return -1;
+    }
+    QSqlQuery *query = prepareQuery("select count(*) from {prefix}_player_rooms where id_creator = :user");
+    query->bindValue(":user", userId);
+    if (!execSqlQuery(query) || !query->next()) {
+        return -1;
+    }
+    return query->value(0).toInt();
+}
+
+int Servatrice_DatabaseInterface::createPlayerRoom(int creatorId, const PlayerRoomRecord &room)
+{
+    if (!checkSql()) {
+        return -1;
+    }
+    QJsonArray types;
+    for (const auto &type : room.gameTypes) {
+        QJsonObject entry;
+        entry.insert("name", type.first);
+        if (type.second != 0) {
+            entry.insert("draft", type.second);
+        }
+        types.append(entry);
+    }
+    QSqlQuery *query = prepareQuery("insert into {prefix}_player_rooms (id_server, name, descr, id_creator, "
+                                    "creator_name, game_types, created) values (:id_server, :name, :descr, :creator, "
+                                    ":creator_name, :types, NOW())");
+    query->bindValue(":id_server", server->getServerID());
+    query->bindValue(":name", notNull(room.name));
+    query->bindValue(":descr", notNull(room.description));
+    query->bindValue(":creator", creatorId < 1 ? QVariant() : creatorId);
+    query->bindValue(":creator_name", notNull(room.creatorName));
+    query->bindValue(":types", QString::fromUtf8(QJsonDocument(types).toJson(QJsonDocument::Compact)));
+    if (!execSqlQuery(query)) {
+        return -1;
+    }
+    return query->lastInsertId().toInt();
+}
+
+bool Servatrice_DatabaseInterface::deletePlayerRoom(int id)
+{
+    if (!checkSql()) {
+        return false;
+    }
+    QSqlQuery *query = prepareQuery("delete from {prefix}_player_rooms where id = :id and id_server = :id_server");
+    query->bindValue(":id", id);
+    query->bindValue(":id_server", server->getServerID());
+    return execSqlQuery(query) && query->numRowsAffected() > 0;
 }

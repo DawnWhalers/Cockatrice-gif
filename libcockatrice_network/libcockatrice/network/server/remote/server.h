@@ -316,6 +316,17 @@ protected:
     QMap<int, Server_Room *> rooms;
     QMap<QThread *, Server_DatabaseInterface *> databaseInterfaces;
     void addRoom(Server_Room *newRoom);
+    /**
+     * @brief Adds a room while the server runs and tells every client about it.
+     * Call on the server's thread.
+     */
+    void addRoomAndAnnounce(Server_Room *newRoom);
+    /**
+     * @brief Takes a player-made room away when it is empty and tells every client.
+     * Call on the server's thread.
+     * @return false when the room is missing, not player-made or not empty.
+     */
+    bool removeEmptyRoom(int roomId, const QString &exceptUser);
 };
 
 #endif

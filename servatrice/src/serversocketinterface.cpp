@@ -95,7 +95,16 @@
 #include <libcockatrice/protocol/pb/command_deck_list_other_user.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_new_dir.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_set_visibility.pb.h>
+#include <libcockatrice/protocol/pb/command_cube.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_share_create.pb.h>
+#include <libcockatrice/protocol/pb/command_room_manage.pb.h>
+#include <libcockatrice/protocol/pb/response_create_room.pb.h>
+#include <libcockatrice/protocol/pb/response_cube.pb.h>
+#include <libcockatrice/protocol/pb/serverinfo_gametype.pb.h>
+#include <game/draft/draft_card_lists.h>
+#include <game/draft/server_draft_card_source.h>
+#include <QRegularExpression>
+#include <QThread>
 #include <libcockatrice/protocol/pb/command_deck_share_download.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_share_list.pb.h>
 #include <libcockatrice/protocol/pb/command_deck_share_list_mine.pb.h>
@@ -438,6 +447,20 @@ Response::ResponseCode AbstractServerSocketInterface::processExtendedSessionComm
             return cmdReportMyList(cmd.GetExtension(Command_ReportMyList::ext), rc);
         case SessionCommand::REPORT_ADD_COMMENT:
             return cmdReportAddComment(cmd.GetExtension(Command_ReportAddComment::ext), rc);
+        case SessionCommand::CUBE_LIST:
+            return cmdCubeList(cmd.GetExtension(Command_CubeList::ext), rc);
+        case SessionCommand::CUBE_GET:
+            return cmdCubeGet(cmd.GetExtension(Command_CubeGet::ext), rc);
+        case SessionCommand::CUBE_SAVE:
+            return cmdCubeSave(cmd.GetExtension(Command_CubeSave::ext), rc);
+        case SessionCommand::CUBE_DELETE:
+            return cmdCubeDelete(cmd.GetExtension(Command_CubeDelete::ext), rc);
+        case SessionCommand::CUBE_IMPORT:
+            return cmdCubeImport(cmd.GetExtension(Command_CubeImport::ext), rc);
+        case SessionCommand::CREATE_ROOM:
+            return cmdCreateRoom(cmd.GetExtension(Command_CreateRoom::ext), rc);
+        case SessionCommand::DELETE_ROOM:
+            return cmdDeleteRoom(cmd.GetExtension(Command_DeleteRoom::ext), rc);
         case SessionCommand::REPORT_DETAILS:
             return cmdReportDetails(cmd.GetExtension(Command_ReportDetails::ext), rc);
         case SessionCommand::SUBMIT_PASSWORD_VERIFIER:
@@ -4261,4 +4284,305 @@ void WebsocketServerSocketInterface::binaryMessageReceived(const QByteArray &mes
 bool AbstractServerSocketInterface::isPasswordLongEnough(const int passwordLength)
 {
     return passwordLength >= servatrice->getMinPasswordLength();
+}
+
+// Cubes -------------------------------------------------------------------------
+
+namespace
+{
+constexpr int MaxCubesPerUser = 50;
+constexpr int MaxCubeListBytes = 200 * 1024;
+
+void fillCubeInfo(ServerInfo_Cube *info, const Server_DatabaseInterface::CubeRecord &cube, int userId, bool withList)
+{
+    info->set_id(static_cast<quint32>(cube.id));
+    info->set_name(cube.name.toStdString());
+    info->set_description(cube.description.toStdString());
+    info->set_owner_name(cube.ownerName.toStdString());
+    if (withList) {
+        info->set_cube_list(cube.cubeList.toStdString());
+    }
+    if (!cube.cubeCobraId.isEmpty()) {
+        info->set_cubecobra_id(cube.cubeCobraId.toStdString());
+    }
+    info->set_shared(cube.shared);
+    info->set_card_count(static_cast<quint32>(qMax(0, cube.cardCount)));
+    info->set_commander_count(static_cast<quint32>(qMax(0, cube.commanderCount)));
+    info->set_updated_at(static_cast<quint64>(qMax<qint64>(0, cube.updatedAt)));
+    if (ServerInfo_DraftSettings::Format_IsValid(cube.format)) {
+        info->set_format(static_cast<ServerInfo_DraftSettings::Format>(cube.format));
+    }
+    info->set_mine(cube.ownerId == userId);
+}
+
+Response::ResponseCode cubeError(ResponseContainer &rc, const QString &error)
+{
+    auto *re = new Response_Cube;
+    re->set_error(error.toStdString());
+    rc.setResponseExtension(re);
+    return Response::RespContextError;
+}
+
+} // namespace
+
+Response::ResponseCode AbstractServerSocketInterface::cmdCubeList(const Command_CubeList & /*cmd*/,
+                                                                  ResponseContainer &rc)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    databaseInterface->checkSql();
+    QList<Server_DatabaseInterface::CubeRecord> cubes;
+    if (!databaseInterface->listCubes(userInfo->id(), cubes)) {
+        return Response::RespInternalError;
+    }
+    auto *re = new Response_CubeList;
+    for (const auto &cube : cubes) {
+        fillCubeInfo(re->add_cubes(), cube, userInfo->id(), false);
+    }
+    rc.setResponseExtension(re);
+    return Response::RespOk;
+}
+
+Response::ResponseCode AbstractServerSocketInterface::cmdCubeGet(const Command_CubeGet &cmd, ResponseContainer &rc)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    databaseInterface->checkSql();
+    Server_DatabaseInterface::CubeRecord cube;
+    if (!databaseInterface->getCube(static_cast<int>(cmd.cube_id()), userInfo->id(), true, cube)) {
+        return Response::RespNameNotFound;
+    }
+    auto *re = new Response_Cube;
+    fillCubeInfo(re->mutable_cube(), cube, userInfo->id(), true);
+    rc.setResponseExtension(re);
+    return Response::RespOk;
+}
+
+Response::ResponseCode AbstractServerSocketInterface::cmdCubeSave(const Command_CubeSave &cmd, ResponseContainer &rc)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    if (!cmd.has_cube()) {
+        return Response::RespInvalidData;
+    }
+    const ServerInfo_Cube &in = cmd.cube();
+    Server_DatabaseInterface::CubeRecord cube;
+    cube.id = static_cast<int>(in.id());
+    cube.name = QString::fromStdString(in.name()).simplified();
+    cube.description = QString::fromStdString(in.description()).trimmed();
+    cube.cubeList = QString::fromStdString(in.cube_list());
+    cube.cubeCobraId = in.cubecobra_id().empty() ? QString() : DraftCardLists::cubeCobraIdFromInput(QString::fromStdString(in.cubecobra_id()));
+    cube.shared = in.shared();
+    cube.format = in.format() == ServerInfo_DraftSettings::COMMANDER_CUBE ? ServerInfo_DraftSettings::COMMANDER_CUBE
+                                                                         : ServerInfo_DraftSettings::REGULAR_CUBE;
+
+    if (cube.name.isEmpty() || cube.name.size() > 60) {
+        return cubeError(rc, QStringLiteral("Give the cube a name of up to 60 characters."));
+    }
+    if (cube.description.size() > 500) {
+        return cubeError(rc, QStringLiteral("Keep the description to 500 characters."));
+    }
+    if (!in.cubecobra_id().empty() && cube.cubeCobraId.isEmpty()) {
+        return cubeError(rc, QStringLiteral("That CubeCobra id doesn't look right."));
+    }
+    if (in.cube_list().size() > MaxCubeListBytes) {
+        return cubeError(rc, QStringLiteral("The card list is too long."));
+    }
+    if (cube.cubeList.trimmed().isEmpty()) {
+        return cubeError(rc, QStringLiteral("Paste a card list or import one from CubeCobra."));
+    }
+    const DraftCubeList parsed = DraftCardLists::parseCubeText(cube.cubeList);
+    if (!parsed.errors.isEmpty()) {
+        return cubeError(rc, QStringLiteral("Some lines couldn't be read: %1")
+                                 .arg(QStringList(parsed.errors.mid(0, 3)).join("; ")));
+    }
+    if (parsed.main.isEmpty()) {
+        return cubeError(rc, QStringLiteral("The list has no cards."));
+    }
+    if (cube.format == ServerInfo_DraftSettings::COMMANDER_CUBE && parsed.commanders.isEmpty()) {
+        return cubeError(rc, QStringLiteral("A commander cube needs a [Commanders] section."));
+    }
+    cube.cardCount = static_cast<int>(parsed.main.size());
+    cube.commanderCount = static_cast<int>(parsed.commanders.size());
+
+    databaseInterface->checkSql();
+    if (cube.id == 0) {
+        const int count = databaseInterface->countCubesOfUser(userInfo->id());
+        if (count < 0) {
+            return Response::RespInternalError;
+        }
+        if (count >= MaxCubesPerUser) {
+            return cubeError(rc, QStringLiteral("You can keep up to %1 cubes. Delete one to save another.")
+                                     .arg(MaxCubesPerUser));
+        }
+    }
+    const int savedId = databaseInterface->saveCube(userInfo->id(), cube);
+    if (savedId < 0) {
+        return Response::RespInternalError;
+    }
+    if (savedId == 0) {
+        return Response::RespNameNotFound;
+    }
+    Server_DatabaseInterface::CubeRecord saved;
+    if (!databaseInterface->getCube(savedId, userInfo->id(), false, saved)) {
+        return Response::RespInternalError;
+    }
+    auto *re = new Response_Cube;
+    fillCubeInfo(re->mutable_cube(), saved, userInfo->id(), true);
+    rc.setResponseExtension(re);
+    return Response::RespOk;
+}
+
+Response::ResponseCode AbstractServerSocketInterface::cmdCubeDelete(const Command_CubeDelete &cmd,
+                                                                    ResponseContainer & /*rc*/)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    databaseInterface->checkSql();
+    if (!databaseInterface->deleteCube(static_cast<int>(cmd.cube_id()), userInfo->id())) {
+        return Response::RespNameNotFound;
+    }
+    return Response::RespOk;
+}
+
+Response::ResponseCode AbstractServerSocketInterface::cmdCubeImport(const Command_CubeImport &cmd,
+                                                                    ResponseContainer &rc)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    const QString cubeCobraId = DraftCardLists::cubeCobraIdFromInput(QString::fromStdString(cmd.cubecobra_id()));
+    if (cubeCobraId.isEmpty()) {
+        return cubeError(rc, QStringLiteral("That CubeCobra id doesn't look right."));
+    }
+    Server_DraftCardSource *source = server->getDraftCardSource();
+    if (source == nullptr) {
+        return cubeError(rc, QStringLiteral("This server can't reach CubeCobra."));
+    }
+    const int cmdId = rc.getCmdId();
+    source->fetchCubeCobra(cubeCobraId, this, [this, cmdId, cubeCobraId](const DraftCubeList &list, const QString &error) {
+        ResponseContainer later(cmdId);
+        auto *re = new Response_Cube;
+        if (!error.isEmpty() || list.main.isEmpty()) {
+            re->set_error((error.isEmpty() ? QStringLiteral("CubeCobra sent no cards for that cube.") : error)
+                              .toStdString());
+            later.setResponseExtension(re);
+            sendResponseContainer(later, Response::RespContextError);
+            return;
+        }
+        ServerInfo_Cube *info = re->mutable_cube();
+        info->set_name((list.name.isEmpty() ? cubeCobraId : list.name).toStdString());
+        info->set_cube_list(DraftCardLists::cubeListToText(list).toStdString());
+        info->set_cubecobra_id(cubeCobraId.toStdString());
+        info->set_card_count(static_cast<quint32>(list.main.size()));
+        info->set_commander_count(static_cast<quint32>(list.commanders.size()));
+        info->set_format(list.commanders.isEmpty() ? ServerInfo_DraftSettings::REGULAR_CUBE
+                                                   : ServerInfo_DraftSettings::COMMANDER_CUBE);
+        info->set_mine(true);
+        later.setResponseExtension(re);
+        sendResponseContainer(later, Response::RespOk);
+    });
+    return Response::RespNothing;
+}
+
+// Player-made rooms ---------------------------------------------------------------
+
+namespace
+{
+Response::ResponseCode roomError(ResponseContainer &rc, const QString &error)
+{
+    auto *re = new Response_CreateRoom;
+    re->set_error(error.toStdString());
+    rc.setResponseExtension(re);
+    return Response::RespContextError;
+}
+
+template <typename Fn> void runOnThreadOf(QObject *owner, Fn fn)
+{
+    if (QThread::currentThread() == owner->thread()) {
+        fn();
+    } else {
+        QMetaObject::invokeMethod(owner, fn, Qt::BlockingQueuedConnection);
+    }
+}
+} // namespace
+
+Response::ResponseCode AbstractServerSocketInterface::cmdCreateRoom(const Command_CreateRoom &cmd,
+                                                                    ResponseContainer &rc)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    if (!(userInfo->user_level() & ServerInfo_User::IsRegistered)) {
+        return roomError(rc, QStringLiteral("Sign in with an account to make a room."));
+    }
+    Server_DatabaseInterface::PlayerRoomRecord record;
+    record.name = QString::fromStdString(cmd.name()).simplified();
+    record.description = QString::fromStdString(cmd.description()).simplified();
+    record.creatorName = QString::fromStdString(userInfo->name());
+    if (record.name.isEmpty() || record.name.size() > 50) {
+        return roomError(rc, QStringLiteral("Give the room a name of up to 50 characters."));
+    }
+    if (record.description.size() > 255) {
+        return roomError(rc, QStringLiteral("Keep the description to 255 characters."));
+    }
+    if (cmd.game_types_size() < 1 || cmd.game_types_size() > 10) {
+        return roomError(rc, QStringLiteral("Pick between 1 and 10 game types."));
+    }
+    QSet<QString> seen;
+    for (const auto &type : cmd.game_types()) {
+        const QString name = QString::fromStdString(type.description()).simplified();
+        if (name.isEmpty() || name.size() > 40) {
+            return roomError(rc, QStringLiteral("Each game type needs a name of up to 40 characters."));
+        }
+        if (seen.contains(name.toLower())) {
+            continue;
+        }
+        seen.insert(name.toLower());
+        const int format = type.has_draft_format() ? static_cast<int>(type.draft_format()) : 0;
+        record.gameTypes.append({name, format});
+    }
+
+    auto *servatrice = qobject_cast<Servatrice *>(server);
+    if (servatrice == nullptr) {
+        return Response::RespFunctionNotAllowed;
+    }
+    int roomId = -1;
+    QString error;
+    const int creatorId = userInfo->id();
+    runOnThreadOf(servatrice,
+                  [&]() { roomId = servatrice->createPlayerRoom(creatorId, record, error); });
+    if (roomId < 0) {
+        return roomError(rc, error);
+    }
+    auto *re = new Response_CreateRoom;
+    re->set_room_id(roomId);
+    rc.setResponseExtension(re);
+    return Response::RespOk;
+}
+
+Response::ResponseCode AbstractServerSocketInterface::cmdDeleteRoom(const Command_DeleteRoom &cmd,
+                                                                    ResponseContainer & /*rc*/)
+{
+    if (!isLoggedIn()) {
+        return Response::RespFunctionNotAllowed;
+    }
+    auto *servatrice = qobject_cast<Servatrice *>(server);
+    if (servatrice == nullptr) {
+        return Response::RespFunctionNotAllowed;
+    }
+    const int roomId = cmd.room_id();
+    if (rooms.contains(roomId)) {
+        // Leave it first; a room is deleted only when nobody is in it.
+        return Response::RespContextError;
+    }
+    const QString userName = QString::fromStdString(userInfo->name());
+    const bool isModerator = userInfo->user_level() & ServerInfo_User::IsModerator;
+    Response::ResponseCode result = Response::RespInternalError;
+    runOnThreadOf(servatrice, [&]() { result = servatrice->deletePlayerRoom(roomId, userName, isModerator); });
+    return result;
 }

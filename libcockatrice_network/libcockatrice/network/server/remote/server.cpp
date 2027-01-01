@@ -686,6 +686,34 @@ void Server::addRoom(Server_Room *newRoom)
         Qt::QueuedConnection);
 }
 
+void Server::addRoomAndAnnounce(Server_Room *newRoom)
+{
+    addRoom(newRoom);
+    ServerInfo_Room roomInfo;
+    newRoom->getInfo(roomInfo, false, true);
+    broadcastRoomUpdate(roomInfo);
+}
+
+bool Server::removeEmptyRoom(int roomId, const QString &exceptUser)
+{
+    Server_Room *room = nullptr;
+    {
+        QWriteLocker locker(&roomsLock);
+        room = rooms.value(roomId, nullptr);
+        if (room == nullptr || !room->isPlayerMade() || !room->isEmptyExcept(exceptUser)) {
+            return false;
+        }
+        rooms.remove(roomId);
+    }
+    qDebug() << "Removing room: ID=" << roomId << "name=" << room->getName();
+    ServerInfo_Room roomInfo;
+    roomInfo.set_room_id(roomId);
+    roomInfo.set_removed(true);
+    broadcastRoomUpdate(roomInfo);
+    room->deleteLater();
+    return true;
+}
+
 int Server::getUsersCount() const
 {
     QReadLocker locker(&clientsLock);

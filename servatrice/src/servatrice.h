@@ -21,6 +21,7 @@
 #define SERVATRICE_H
 
 #include "metrics_registry.h"
+#include "server_database_interface.h"
 #include "ratelimiter.h"
 #include "smtpclient.h"
 
@@ -184,6 +185,8 @@ private:
     Servatrice_WebsocketGameServer *websocketGameServer;
     Servatrice_IslServer *islServer;
     Server_DraftHttpCardSource *draftCardSource = nullptr;
+    Server_Room *makePlayerRoom(const Server_DatabaseInterface::PlayerRoomRecord &record);
+    void loadPlayerRooms();
     mutable QMutex loginMessageMutex;
     QString loginMessage;
     mutable QMutex shutdownStateMutex;
@@ -260,6 +263,20 @@ public:
         return serverRequiredFeatureList;
     }
     Server_DraftCardSource *getDraftCardSource() const override;
+
+    /** @brief Player-made rooms are numbered from this, after the configured rooms. */
+    static constexpr int PlayerRoomIdOffset = 1000;
+    static constexpr int MaxPlayerRooms = 30;
+    static constexpr int MaxPlayerRoomsPerUser = 3;
+    /** @brief The draft format a config game type's "draft" key names, or 0 for an ordinary game type. */
+    static int draftFormatFromKey(const QString &key);
+    /**
+     * @brief Makes a player's room, saves it and tells every client. Main thread only.
+     * @return the new room's id, or -1 with @p error set to words for the player
+     */
+    int createPlayerRoom(int creatorId, const Server_DatabaseInterface::PlayerRoomRecord &record, QString &error);
+    /** @brief Deletes an empty player-made room for its creator or a moderator. Main thread only. */
+    Response::ResponseCode deletePlayerRoom(int roomId, const QString &userName, bool isModerator);
     bool requiresChallengeResponseAuth() const override
     {
         return getAuthenticationStrictness() == AuthenticationStrict;

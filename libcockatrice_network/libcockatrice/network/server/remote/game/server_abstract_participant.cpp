@@ -482,7 +482,29 @@ Response::ResponseCode Server_AbstractParticipant::cmdDraftStart(const Command_D
     if (game->getHostId() != playerId) {
         return Response::RespFunctionNotAllowed;
     }
-    return draft->start(cmd.has_settings() ? &cmd.settings() : nullptr);
+    if (!cmd.has_settings()) {
+        return draft->start(nullptr);
+    }
+    // The table's game type fixed its format when it was made; the host may change
+    // the cube, sets or rules but not turn a cube table into a set draft.
+    ServerInfo_DraftSettings settings = cmd.settings();
+    settings.set_format(draft->getSettings().format());
+    settings.set_mode(draft->getSettings().mode());
+    if (settings.cube_id() != 0) {
+        Server_DatabaseInterface::CubeRecord cube;
+        auto *database = game->getRoom()->getServer()->getDatabaseInterface();
+        if (database == nullptr || !database->getCube(static_cast<int>(settings.cube_id()), userInfo->id(), true, cube)) {
+            return Response::RespNameNotFound;
+        }
+        settings.set_cube_name(cube.name.toStdString());
+        settings.set_cube_list(cube.cubeList.toStdString());
+        if (cube.cubeList.trimmed().isEmpty()) {
+            settings.set_cubecobra_id(cube.cubeCobraId.toStdString());
+        } else {
+            settings.clear_cubecobra_id();
+        }
+    }
+    return draft->start(&settings);
 }
 
 Response::ResponseCode Server_AbstractParticipant::cmdDraftPick(const Command_DraftPick &cmd,

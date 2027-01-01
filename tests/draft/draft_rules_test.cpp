@@ -140,6 +140,27 @@ TEST(DraftCubeCobra, ReadsMainboardAndCommanderTags)
     EXPECT_EQ(cube.main.at(0).providerId, "aaa");
     ASSERT_EQ(cube.commanders.size(), 1);
     EXPECT_EQ(cube.commanders.at(0).name, "Atraxa, Praetors' Voice");
+    EXPECT_EQ(cube.name, "Sample cube");
+}
+
+TEST(DraftCubeText, ASavedListReadsBackTheSame)
+{
+    DraftCubeList cube;
+    cube.main = {DraftCardData{"Sol Ring", "cmm", "410"}, DraftCardData{"Lightning Bolt"}};
+    DraftCardData commander{"Atraxa, Praetors' Voice", "2xm"};
+    commander.commander = true;
+    cube.commanders = {commander};
+
+    const QString text = DraftCardLists::cubeListToText(cube);
+    const DraftCubeList back = DraftCardLists::parseCubeText(text);
+    EXPECT_TRUE(back.errors.isEmpty()) << back.errors.join("; ").toStdString();
+    ASSERT_EQ(back.main.size(), 2);
+    EXPECT_EQ(back.main.at(0).name, "Sol Ring");
+    EXPECT_EQ(back.main.at(0).setCode.toLower(), "cmm");
+    EXPECT_EQ(back.main.at(0).collectorNumber, "410");
+    EXPECT_EQ(back.main.at(1).name, "Lightning Bolt");
+    ASSERT_EQ(back.commanders.size(), 1);
+    EXPECT_EQ(back.commanders.at(0).name, "Atraxa, Praetors' Voice");
 }
 
 TEST(DraftCubeCobra, RefusesSomethingElse)
